@@ -58,7 +58,7 @@ public final class OpGuardPlugin extends JavaPlugin {
         }
 
         audit.log(AuditLogger.Severity.INFO, "STARTUP",
-                "OpGuard v2.1.0-DEMO by sc0la enabled (Verified OPs: " + store.whitelisted().size() + ")");
+                "OpGuard v" + getDescription().getVersion() + " by sc0la enabled (Verified OPs: " + store.whitelisted().size() + ")");
     }
 
     @Override

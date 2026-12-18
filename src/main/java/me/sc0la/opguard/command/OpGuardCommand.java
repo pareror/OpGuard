@@ -56,7 +56,7 @@ public final class OpGuardCommand implements TabExecutor {
 
     private void sendHelp(CommandSender s) {
         s.sendMessage("§8§m----------------------------------------");
-        s.sendMessage("§b§lOpGuard v2.1.0-DEMO §7by sc0la §8(Zero-Trust Suite)");
+        s.sendMessage("§b§lOpGuard v" + plugin.getDescription().getVersion() + " §7by sc0la §8(Zero-Trust Suite)");
         s.sendMessage(" §e/opguard status §7- Security overview & module states");
         s.sendMessage(" §e/opguard whitelist <add|remove|list|clear> [player] §7- Verified OPs");
         s.sendMessage(" §e/opguard check §7- Audit active operators against whitelist");
@@ -83,7 +83,7 @@ public final class OpGuardCommand implements TabExecutor {
         boolean fimOn = plugin.getConfig().getBoolean("fim.enabled", true);
         boolean whOn = plugin.getConfig().getBoolean("discord-webhook.enabled", false);
 
-        s.sendMessage("§b§l[OpGuard Status] §aACTIVE §7(v2.1.0-DEMO by sc0la)");
+        s.sendMessage("§b§l[OpGuard Status] §aACTIVE §7(v" + plugin.getDescription().getVersion() + " by sc0la)");
         s.sendMessage(" §7Verified OPs: §a" + wl + " §8| §7TempOPs: §e" + temp
                 + " §8| §7Server OPs: §f" + ops + " §8| §7Quarantined: §c" + locked);
         s.sendMessage(" §7Modules: §fAuth=" + flag(authOn) + " §fWildcard=" + flag(wgOn)
