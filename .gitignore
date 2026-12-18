@@ -1,0 +1,23 @@
+# Build & IDE outputs
+build/
+target/
+dist/
+*.jar
+*.class
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+
+# Local test, marketing & internal archive files (kept locally, excluded from public repo)
+release-kit/
+test-server/
+legacy-1.8.8/
+ANALISI_E_PUBBLICAZIONE.md
+SECURITY_AUDIT_v2.0.md
+
+# OS files
+.DS_Store
+Thumbs.db

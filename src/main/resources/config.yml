@@ -1,0 +1,164 @@
+# ==============================================================================
+# OpGuard v2.1.0 - Zero-Trust OP & Staff Security Suite
+# Developed by sc0la | Pure Spigot & Paper 26.3+ (Zero-NMS, Zero Dependencies)
+# ==============================================================================
+
+# Language file to load: "en" (messages.yml) or "it" (messages_it.yml)
+language: "en"
+
+# ------------------------------------------------------------------------------
+# 1. Anti-Force-OP & Verified Operator Whitelist
+# ------------------------------------------------------------------------------
+security:
+  # When true, ONLY server console can run /opguard whitelist add/remove/clear
+  console-only-whitelist: true
+
+  # Periodically scan online players and ops.json (ticks; 40 ticks = 2 seconds)
+  periodic-audit-ticks: 40
+
+  # Block Command Blocks & Command Minecarts from running /op, /deop, /tempop, /opguard (including via /execute ... run!)
+  block-command-block-op: true
+
+  # Redact /opauth, /2fa, /opsetup pin commands from console & logs/latest.log using Log4j2 filter
+  redact-sensitive-logs: true
+
+  # Automatically strip OP & punish any player who is OP but NOT in verified whitelist / active TempOP
+  punish-unauthorized-op:
+    enabled: true
+    set-survival-mode: true
+    # Placeholders: %player%, %uuid%, %ip%, %source% (supports & color codes)
+    commands:
+      - "kick %player% &c[OpGuard] Unauthorized OP status detected and revoked!"
+
+  # Detect unauthorized privilege escalation via permission plugins (e.g. backdoor granting '*')
+  wildcard-guard:
+    enabled: true
+    # Players explicitly granted this permission (NOT via '*') won't trigger false positives
+    trusted-permission: "opguard.trusted-staff"
+    monitored-permissions:
+      - "*"
+      - "luckperms.*"
+      - "minecraft.command.op"
+      - "bukkit.command.op.give"
+      - "opguard.admin"
+    commands:
+      - "kick %player% &c[OpGuard] Suspicious privilege escalation detected!"
+
+# ------------------------------------------------------------------------------
+# 2. Staff Session Lock & Multi-Factor Auth (PIN + RFC 6238 TOTP + QR Map + Backup Codes)
+# ------------------------------------------------------------------------------
+auth:
+  # Require verified OPs (and non-OP staff with opguard.require-auth) to authenticate
+  enabled: true
+
+  # Also require authentication for non-OP staff holding this permission (e.g. LuckPerms Mod/Admin groups)
+  protect-permission: "opguard.require-auth"
+
+  # Modes: PIN (PBKDF2-SHA256 only), TOTP (Google Authenticator only), BOTH (either accepted)
+  mode: "BOTH"
+
+  # If true, protected staff who haven't set up PIN/TOTP yet are quarantined until they run /opsetup
+  require-setup-on-join: true
+
+  # Give a temporary in-game QR Code Map during /opsetup totp so staff can scan directly with Google Authenticator!
+  qr-map-enabled: true
+
+  # Trust the same IP address for this many hours after successful auth (set 0 to require /opauth on EVERY join!)
+  ip-session-hours: 12
+
+  # Seconds allowed to authenticate before auto-kick (0 = no timeout)
+  timeout-seconds: 60
+
+  # Maximum failed attempts before persistent lockout across reconnects!
+  max-failed-attempts: 3
+
+  # Lockout duration in minutes after max failed attempts (persists across disconnects/rejoins!)
+  lockout-minutes: 15
+
+  # Zero-Privilege Quarantine: temporarily suspends OP + freezes movement, commands, chat, F3+N, NPCs, inventory & drops
+  quarantine-freeze: true
+  suspend-op-during-quarantine: true
+
+  # Issuer label shown in Google Authenticator / Authy
+  totp-issuer: "OpGuard"
+
+# ------------------------------------------------------------------------------
+# 3. Command Hardening (Case-insensitive, Anti-Namespace, Anti-/execute, Anti-Tab-Leak)
+# ------------------------------------------------------------------------------
+command-guard:
+  enabled: true
+  hide-from-tab-complete: true
+  op-bypass: false
+  # Base commands (automatically blocks /minecraft:cmd, /bukkit:cmd, /essentials:cmd, and /execute ... run cmd!)
+  blocked-commands:
+    - "plugins"
+    - "pl"
+    - "ver"
+    - "version"
+    - "about"
+    - "icanhasbukkit"
+    - "me"
+    - "reload"
+    - "rl"
+
+# ------------------------------------------------------------------------------
+# 4. Illegal OP-Item, Over-Max Enchant & Shulker/Bundle Container Guard
+# ------------------------------------------------------------------------------
+item-guard:
+  enabled: true
+  inspect-containers: true
+  restricted-materials:
+    - "COMMAND_BLOCK"
+    - "CHAIN_COMMAND_BLOCK"
+    - "REPEATING_COMMAND_BLOCK"
+    - "COMMAND_BLOCK_MINECART"
+    - "STRUCTURE_BLOCK"
+    - "STRUCTURE_VOID"
+    - "JIGSAW"
+    - "DEBUG_STICK"
+    - "BARRIER"
+  block-over-max-enchants: true
+  max-enchant-level: 10
+  remove-illegal-items: true
+
+# ------------------------------------------------------------------------------
+# 5. Plugin JAR File Integrity Monitoring (FIM - SHA-256)
+# ------------------------------------------------------------------------------
+fim:
+  enabled: true
+  # Check plugins/*.jar hashes on startup and alert if a JAR was added, modified, or removed!
+  check-on-startup: true
+
+# ------------------------------------------------------------------------------
+# 6. Optional Chat Word Filter (Legacy Compatibility — Disabled by Default)
+# ------------------------------------------------------------------------------
+chat-filter:
+  enabled: false
+  op-bypass: true
+  banned-words:
+    - "examplebadword"
+
+# ------------------------------------------------------------------------------
+# 7. Discord Webhook Real-Time Security Alerts (100% Async, Zero Dependencies)
+# ------------------------------------------------------------------------------
+discord-webhook:
+  enabled: false
+  url: ""
+  server-name: "AetherMC 26.3"
+  rate-limit-ms: 1500
+  events:
+    unauthorized-op: true
+    wildcard-detected: true
+    staff-new-ip: true
+    auth-failed: true
+    tempop: true
+    blocked-command: true
+    illegal-item: true
+    fim-tamper: true
+
+# ------------------------------------------------------------------------------
+# 8. Structured Local Audit Trail
+# ------------------------------------------------------------------------------
+audit-log:
+  enabled: true
+  console-mirror: true

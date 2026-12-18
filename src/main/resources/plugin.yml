@@ -1,0 +1,68 @@
+name: OpGuard
+version: '2.1.0'
+main: me.sc0la.opguard.OpGuardPlugin
+api-version: '26.1'
+author: sc0la
+website: https://spigotmc.org
+description: Zero-Trust Anti-Force-OP, Staff 2FA/PIN (QR Map + Backup Codes), TempOP, FIM, Command & Item Guard & Audit Suite
+prefix: OpGuard
+
+commands:
+  opguard:
+    description: Manage OpGuard security, whitelist, FIM, audit log, and modules
+    aliases: [og]
+    usage: /opguard help
+  op:
+    description: Protected OP command (requires OpGuard whitelist verification)
+    usage: /op <player>
+  deop:
+    description: Protected DEOP command
+    usage: /deop <player>
+  tempop:
+    description: Grant temporary OP status with automatic expiration
+    usage: /tempop <player> <duration> [reason]
+  opauth:
+    description: Authenticate your Staff/OP session with PIN, TOTP 2FA, or Backup Code
+    aliases: [2fa, staffauth]
+    usage: /opauth <pin|code|backup-code>
+  opsetup:
+    description: Configure your Staff PIN, TOTP 2FA (with QR map), or Backup Codes
+    usage: /opsetup <pin <newPin>|totp|confirm <code>|backup>
+  oplock:
+    description: Manually lock your own Staff/OP session into Zero-Privilege Quarantine
+    usage: /oplock
+
+permissions:
+  opguard.admin:
+    description: Full administrative access to OpGuard commands (whitelist add/remove remains console-only if configured)
+    default: false
+  opguard.op:
+    description: Permission to run /op for whitelisted operators
+    default: false
+  opguard.deop:
+    description: Permission to run /deop
+    default: false
+  opguard.tempop:
+    description: Permission to grant temporary OP status
+    default: false
+  opguard.require-auth:
+    description: Require Staff 2FA/PIN + IP-Lock authentication even for non-OP staff (e.g. LuckPerms Admin/Mod groups)
+    default: false
+  opguard.trusted-staff:
+    description: Exempt non-OP staff from wildcard-guard false positives (grant only to trusted admin groups!)
+    default: false
+  opguard.audit:
+    description: View security audit logs in-game
+    default: false
+  opguard.notify:
+    description: Receive real-time in-game security alerts
+    default: false
+  opguard.bypass.commands:
+    description: Bypass blocked commands list (NEVER granted to OPs by default!)
+    default: false
+  opguard.bypass.items:
+    description: Bypass illegal OP-item guard (NEVER granted to OPs by default!)
+    default: false
+  opguard.bypass.chat:
+    description: Bypass optional chat word filter
+    default: false
