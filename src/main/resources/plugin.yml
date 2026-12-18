@@ -1,7 +1,7 @@
 name: OpGuard
 version: '2.1.0'
 main: me.sc0la.opguard.OpGuardPlugin
-api-version: '26.1'
+api-version: '1.20'
 author: sc0la
 website: https://spigotmc.org
 description: Zero-Trust Anti-Force-OP, Staff 2FA/PIN (QR Map + Backup Codes), TempOP, FIM, Command & Item Guard & Audit Suite

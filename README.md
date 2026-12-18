@@ -5,7 +5,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Version-2.1.0-10b981?style=for-the-badge" alt="Version"/>
   <img src="https://img.shields.io/badge/Author-sc0la-06b6d4?style=for-the-badge" alt="Author"/>
-  <img src="https://img.shields.io/badge/Platform-Spigot%20%7C%20Paper%2026.3-0f172a?style=for-the-badge" alt="Platform"/>
+  <img src="https://img.shields.io/badge/Platform-Spigot%20%7C%20Paper%201.20.5--26.3-0f172a?style=for-the-badge" alt="Platform"/>
   <img src="https://img.shields.io/badge/Java-21%2B-f59e0b?style=for-the-badge" alt="Java 21+"/>
   <img src="https://img.shields.io/badge/Dependencies-ZERO-10b981?style=for-the-badge" alt="Zero Dependencies"/>
 </p>
@@ -63,10 +63,10 @@
 
 ---
 
-## Quick Start (Spigot / Paper 26.3)
+## Quick Start (Spigot / Paper 1.20.5 – 26.3)
 
 1. Drop `OpGuard-2.1.0.jar` into `plugins/`.
-2. Start the server (Java 21+ / Java 25 for Minecraft 26.3).
+2. Start the server (Java 21+ / Java 25 for 26.3).
 3. From the **server console**, whitelist your trusted operator(s):
    ```text
    opguard whitelist add <YourUsername>
@@ -102,6 +102,6 @@
 
 ## Project Structure
 
-- `src/main/java/me/sc0la/opguard/` — Modern Zero-NMS Java 21+ source (Spigot / Paper 26.3)
-- `src/main/resources/` — `plugin.yml`, `config.yml`, `messages.yml`, `messages_it.yml`
-- `pom.xml` — Maven build definition (Spigot/Paper API 26.3, Zero External Dependencies)
+- `src/main/java/me/sc0la/opguard/` — Modern Zero-NMS Java 21+ source (Spigot / Paper 1.20.5 – 26.3)
+- `src/main/resources/` — `plugin.yml` (`api-version: 1.20`), `config.yml`, `messages.yml`, `messages_it.yml`
+- `pom.xml` — Maven build definition (Spigot/Paper API 1.20.6+, Zero External Dependencies)
