@@ -18,14 +18,9 @@
 
 ## Key Features
 
-- 🛡️ **Anti-Force-OP & UUID Whitelist** — Console-only OP whitelist with instant `ops.json` & online OP auto-revocation.
-- 🔒 **Zero-Privilege Quarantine** — Suspends OP (`setOp(false)`) and blocks movement, commands, WorldEdit & F3+N until `/opauth`.
-- 📱 **In-Game QR Code 2FA + Backup Codes** — `/opsetup totp` gives a scannable QR Map (Google Auth / Authy) with Anti-Replay & 6 recovery codes.
-- 🔑 **Staff PINs, `/oplock` & Lockout** — Async PBKDF2-SHA256 (120k), non-OP Staff MFA (`opguard.require-auth`) & cross-reconnect brute-force lockout.
-- 🕵️ **Log4j2 Secret Redaction** — Automatically hides `/opauth` & `/opsetup` PINs/codes from console and `logs/latest.log`.
-- 🧬 **SHA-256 Plugin Integrity Monitor (FIM)** — Detects added, removed, or tampered `.jar` files in `plugins/` on startup.
-- ⚡ **TempOP, Command & Item Guard** — Auto-expiring `/tempop`, `/execute ... run` anti-bypass, Tab-Complete hiding & deep Shulker/Bundle item scan.
-- 🔔 **Discord Alerts, Audit Logs & i18n** — Real-time Discord webhooks, daily audit logs, Wildcard Guard & built-in English + Italian.
+<p align="center">
+  <img src=".github/assets/features-grid.png" alt="OpGuard Key Features" width="820"/>
+</p>
 
 ---
 
