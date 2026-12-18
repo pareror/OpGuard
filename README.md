@@ -18,29 +18,14 @@
 
 ## Key Features
 
-- **Zero-Trust Verified OP Whitelist (UUID-Based):**
-  - Console-only whitelist management (`/opguard whitelist add|remove|list|clear`) so even a compromised in-game admin cannot whitelist an attacker.
-  - Real-time + periodic `ops.json` and online OP sweeps: instantaneously strips unauthorized OP, switches to Survival, logs `CRITICAL`, runs customizable punishment commands, and alerts Discord.
-- **Zero-Privilege Quarantine & Staff MFA (Zero Dependencies):**
-  - **Suspends OP during Quarantine (`setOp(false)`):** blocks movement, chat, commands, WorldEdit, F3+N/F3+F4 gamemode switches, portals, ender pearls/teleports, inventory drag/creative, item swaps, book/sign edits, and entity interactions — restoring OP only after cryptographic verification.
-  - **PBKDF2WithHmacSHA256** (120,000 iterations + 128-bit random salt, async verification + 1.5s rate limit) Staff PINs.
-  - **RFC 6238 TOTP 2FA with Anti-Replay** + **Pure-Java In-Game QR Code Map** (`/opsetup totp` gives a scannable `FILLED_MAP` directly in your hand for Google Authenticator / Authy / 1Password / Bitwarden — no external libraries or web services!).
-  - **6 One-Time Backup Recovery Codes** (hashed with PBKDF2) generated on TOTP confirmation or `/opsetup backup`.
-  - **Non-OP Staff Protection (`opguard.require-auth`)** & **Cross-Reconnect UUID+IP Lockout** (`lockout-minutes`).
-  - **Manual Session Lock (`/oplock`):** lock your own staff session immediately before going AFK or to test `/opauth`.
-- **Log4j2 Sensitive Command Redaction:**
-  - Automatically attaches a Log4j2 filter so `/opauth`, `/2fa`, `/staffauth`, `/opsetup pin`, and `/opsetup confirm` are **never** logged in plaintext to console or `logs/latest.log`.
-- **Plugin JAR File Integrity Monitor (FIM):**
-  - Computes SHA-256 checksums of every `.jar` in `plugins/` on startup (`plugins/OpGuard/data/fim_hashes.yml`), alerting Console + Discord on unexpected additions, removals, or modifications (`/opguard fim check|accept`).
-- **Temporary OP (`/tempop <player> <duration> [reason]`):**
-  - Auto-expiring OP (`30s`, `15m`, `2h`, `1d`) that persists safely across restarts.
-- **Wildcard & Privilege Escalation Guard:**
-  - Monitors non-whitelisted players (without `opguard.trusted-staff`) for unexpected `*`, `luckperms.*`, or `opguard.admin` permissions.
-- **Hardened Command & Tab-Complete Guard:**
-  - Case-insensitive, namespace-stripping interceptor with `/execute ... run <cmd>` unwrapping (blocks `/minecraft:op`, `/execute as @a run op`, `/bukkit:pl`, etc., without false positives like blocking `/menu` when `/me` is blocked), Command Block `/op` blocking, and Tab-Complete hiding.
-- **Deep Container Illegal Item & Over-Max Enchantment Guard:**
-  - Recursively inspects hands, off-hand, hotbar, pickups, **Shulker Boxes, Chests, and Bundles** for Command Blocks, Structure Blocks, Jigsaw, Debug Stick, Barrier, and illegal over-level enchantments.
-- **Async Discord Webhook Alerts, Daily Audit Logs & Multi-Language (`en` / `it`).**
+- 🛡️ **Anti-Force-OP & UUID Whitelist** — Console-only OP whitelist with instant `ops.json` & online OP auto-revocation.
+- 🔒 **Zero-Privilege Quarantine** — Suspends OP (`setOp(false)`) and blocks movement, commands, WorldEdit & F3+N until `/opauth`.
+- 📱 **In-Game QR Code 2FA + Backup Codes** — `/opsetup totp` gives a scannable QR Map (Google Auth / Authy) with Anti-Replay & 6 recovery codes.
+- 🔑 **Staff PINs, `/oplock` & Lockout** — Async PBKDF2-SHA256 (120k), non-OP Staff MFA (`opguard.require-auth`) & cross-reconnect brute-force lockout.
+- 🕵️ **Log4j2 Secret Redaction** — Automatically hides `/opauth` & `/opsetup` PINs/codes from console and `logs/latest.log`.
+- 🧬 **SHA-256 Plugin Integrity Monitor (FIM)** — Detects added, removed, or tampered `.jar` files in `plugins/` on startup.
+- ⚡ **TempOP, Command & Item Guard** — Auto-expiring `/tempop`, `/execute ... run` anti-bypass, Tab-Complete hiding & deep Shulker/Bundle item scan.
+- 🔔 **Discord Alerts, Audit Logs & i18n** — Real-time Discord webhooks, daily audit logs, Wildcard Guard & built-in English + Italian.
 
 ---
 
