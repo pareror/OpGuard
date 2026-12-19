@@ -1,9 +1,14 @@
 package me.sc0la.opguard.command;
 
 import me.sc0la.opguard.OpGuardPlugin;
+import me.sc0la.opguard.security.PluginIntegrityMonitor;
 import me.sc0la.opguard.storage.AuditLogger;
 import me.sc0la.opguard.storage.OperatorStore;
 import me.sc0la.opguard.util.CompatUtil;
+import net.md_5.bungee.api.chat.ClickEvent;
+import net.md_5.bungee.api.chat.ComponentBuilder;
+import net.md_5.bungee.api.chat.HoverEvent;
+import net.md_5.bungee.api.chat.TextComponent;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.Command;
@@ -12,6 +17,7 @@ import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.command.TabExecutor;
 import org.bukkit.entity.Player;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -68,7 +74,7 @@ public final class OpGuardCommand implements TabExecutor {
         s.sendMessage(" §e/opguard whitelist <add|remove|list|clear> [player] §7- Verified OPs");
         s.sendMessage(" §e/opguard check §7- Audit active operators against whitelist");
         s.sendMessage(" §e/opguard clearops §7- Strip OP from all operators (console)");
-        s.sendMessage(" §e/opguard fim <check|accept> §7- Plugin JAR SHA-256 Integrity Monitor");
+        s.sendMessage(" §e/opguard fim <review|check|accept|reject> §7- Plugin JAR SHA-256 FIM");
         s.sendMessage(" §e/opguard discord test §7- Send a live test embed to Discord webhook");
         s.sendMessage(" §e/opguard audit [count] §7- View recent security audit entries");
         s.sendMessage(" §e/opguard blockcmd <add|remove|list> [cmd] §7- Blocked commands");
@@ -225,30 +231,145 @@ public final class OpGuardCommand implements TabExecutor {
         s.sendMessage(plugin.getCfg().rawMsg("prefix") + "§eRevoked OP status from §f" + count + " §eoperators.");
     }
 
+    private boolean canModifyFim(CommandSender s, boolean isConsole) {
+        if (isConsole) return true;
+        if (!(s instanceof Player p)) return false;
+        if (!plugin.getConfig().getBoolean("fim.allow-ingame-verified-review", true)) return false;
+        return plugin.getSecurity().canUsePrivileged(p) || (p.hasPermission("opguard.admin") && !plugin.getAuth().isQuarantined(p.getUniqueId()));
+    }
+
     private void handleFim(CommandSender s, boolean isConsole, String[] args) {
-        if (args.length < 2) {
-            plugin.getCfg().send(s, "invalid-usage", "%usage%", "/opguard fim <check|accept>");
+        String action = args.length >= 2 ? args[1].toLowerCase(Locale.ROOT) : "review";
+        switch (action) {
+            case "review", "list" -> {
+                List<PluginIntegrityMonitor.FimChange> changes = plugin.getFim().getPendingChanges();
+                if (changes.isEmpty()) changes = plugin.getFim().scan(false);
+                sendFimReviewList(s, changes);
+            }
+            case "check" -> {
+                List<PluginIntegrityMonitor.FimChange> changes = plugin.getFim().scan(false);
+                sendFimReviewList(s, changes);
+            }
+            case "accept" -> {
+                if (!canModifyFim(s, isConsole)) {
+                    plugin.getCfg().send(s, "console-only");
+                    return;
+                }
+                if (args.length < 3 || args[2].equalsIgnoreCase("all")) {
+                    int n = plugin.getFim().acceptAll(s.getName());
+                    s.sendMessage(plugin.getCfg().rawMsg("prefix") + "§a✔ FIM baseline updated (" + n + " change(s) accepted).");
+                } else {
+                    String target = args[2];
+                    if (plugin.getFim().acceptFile(target, s.getName())) {
+                        s.sendMessage(plugin.getCfg().rawMsg("prefix") + "§a✔ Accepted new SHA-256 fingerprint for §f" + target + "§a.");
+                        List<PluginIntegrityMonitor.FimChange> rem = plugin.getFim().getPendingChanges();
+                        if (!rem.isEmpty() && s instanceof Player) {
+                            sendFimReviewList(s, rem);
+                        }
+                    } else {
+                        s.sendMessage(plugin.getCfg().rawMsg("prefix") + "§cNo pending FIM change found for: §e" + target);
+                    }
+                }
+            }
+            case "reject" -> {
+                if (!canModifyFim(s, isConsole)) {
+                    plugin.getCfg().send(s, "console-only");
+                    return;
+                }
+                if (args.length < 3) {
+                    plugin.getCfg().send(s, "invalid-usage", "%usage%", "/opguard fim reject <plugin.jar>");
+                    return;
+                }
+                String res = plugin.getFim().rejectFile(args[2], s.getName());
+                if (res == null) {
+                    s.sendMessage(plugin.getCfg().rawMsg("prefix") + "§cNo pending FIM change found for: §e" + args[2]);
+                } else {
+                    s.sendMessage(plugin.getCfg().rawMsg("prefix") + "§c✖ Rejected §f" + args[2] + "§7: §e" + res);
+                }
+            }
+            default -> plugin.getCfg().send(s, "invalid-usage", "%usage%", "/opguard fim <review|check|accept [file|all]|reject <file>>");
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void sendFimReviewList(CommandSender s, List<PluginIntegrityMonitor.FimChange> changes) {
+        if (changes.isEmpty()) {
+            s.sendMessage(plugin.getCfg().rawMsg("prefix") + "§a✔ FIM Check OK: All plugin JARs match SHA-256 baseline.");
             return;
         }
-        String action = args[1].toLowerCase(Locale.ROOT);
-        if (action.equals("accept")) {
-            if (!isConsole) {
-                plugin.getCfg().send(s, "console-only");
-                return;
+        s.sendMessage("§8§m----------------------------------------");
+        s.sendMessage("§b§l[OpGuard FIM] §c" + changes.size() + " plugin fingerprint change(s) pending:");
+        if (s instanceof Player p) {
+            boolean it = plugin.getConfig().getString("language", "en").equalsIgnoreCase("it");
+            for (PluginIntegrityMonitor.FimChange c : changes) {
+                String tagColor = switch (c.type()) {
+                    case ADDED -> "§e[NEW] ";
+                    case MODIFIED -> "§c[MOD] ";
+                    case REMOVED -> "§7[DEL] ";
+                };
+                TextComponent line = new TextComponent(" §8• " + tagColor);
+
+                TextComponent nameComp = new TextComponent("§f" + c.fileName());
+                nameComp.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
+                        new ComponentBuilder("§7Type: §e" + c.type()
+                                + "\n§7Old SHA-256: §f" + c.shortOld()
+                                + "\n§7New SHA-256: §a" + c.shortNew()
+                                + "\n§a" + (it ? "Clicca sul nome per ACCETTARE questo fingerprint!" : "Click filename to ACCEPT this fingerprint!")).create()));
+                nameComp.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/opguard fim accept " + c.fileName()));
+                line.addExtra(nameComp);
+
+                line.addExtra(new TextComponent("  "));
+
+                TextComponent acc = new TextComponent(it ? "§a§l[✔ ACCETTA]" : "§a§l[✔ ACCEPT]");
+                acc.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
+                        new ComponentBuilder(it ? "§aSalva il nuovo SHA-256 di §f" + c.fileName() : "§aAccept new SHA-256 for §f" + c.fileName()).create()));
+                acc.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/opguard fim accept " + c.fileName()));
+                line.addExtra(acc);
+
+                line.addExtra(new TextComponent(" "));
+
+                TextComponent rej = new TextComponent(it ? "§c§l[✖ RIFIUTA]" : "§c§l[✖ REJECT]");
+                rej.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
+                        new ComponentBuilder(it ? "§cRifiuta & metti in quarantena §f" + c.fileName() : "§cReject & quarantine §f" + c.fileName()).create()));
+                rej.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/opguard fim reject " + c.fileName()));
+                line.addExtra(rej);
+
+                p.spigot().sendMessage(line);
             }
-            plugin.getFim().checkAndUpdateBaseline(true);
-            s.sendMessage(plugin.getCfg().rawMsg("prefix") + "§aPlugin JAR SHA-256 baseline updated.");
-        } else if (action.equals("check")) {
-            List<String> changes = plugin.getFim().checkAndUpdateBaseline(false);
-            if (changes.isEmpty()) {
-                s.sendMessage(plugin.getCfg().rawMsg("prefix") + "§aFIM Check OK: All plugin JARs match SHA-256 baseline.");
-            } else {
-                s.sendMessage(plugin.getCfg().rawMsg("prefix") + "§cFIM Changes Detected (" + changes.size() + "):");
-                for (String c : changes) s.sendMessage(" §e• " + c);
-            }
+
+            TextComponent footer = new TextComponent(" ");
+            TextComponent allBtn = new TextComponent(it ? "§a§l[✔ ACCETTA TUTTI (" + changes.size() + ")]" : "§a§l[✔ ACCEPT ALL (" + changes.size() + ")]");
+            allBtn.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
+                    new ComponentBuilder(it ? "§aAggiorna la baseline SHA-256 per tutti i plugin" : "§aUpdate SHA-256 baseline for all plugins").create()));
+            allBtn.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/opguard fim accept all"));
+            footer.addExtra(allBtn);
+            p.spigot().sendMessage(footer);
         } else {
-            plugin.getCfg().send(s, "invalid-usage", "%usage%", "/opguard fim <check|accept>");
+            for (PluginIntegrityMonitor.FimChange c : changes) {
+                s.sendMessage(" §e• " + c.summaryLine());
+            }
+            s.sendMessage(" §7Run: §fopguard fim accept <file.jar|all> §7or §fopguard fim reject <file.jar>");
         }
+        s.sendMessage("§8§m----------------------------------------");
+    }
+
+    @SuppressWarnings("deprecation")
+    public static void sendFimNotificationIfPending(OpGuardPlugin plugin, Player p) {
+        if (p == null || !p.isOnline()) return;
+        if (!plugin.getConfig().getBoolean("fim.enabled", true)) return;
+        if (!plugin.getFim().hasPendingChanges()) return;
+        if (!p.hasPermission("opguard.admin") && !plugin.getSecurity().canUsePrivileged(p)) return;
+
+        int n = plugin.getFim().getPendingChanges().size();
+        boolean it = plugin.getConfig().getString("language", "en").equalsIgnoreCase("it");
+        TextComponent msg = new TextComponent(plugin.getCfg().rawMsg("prefix")
+                + (it ? "§c§lFIM: §e" + n + " plugin con fingerprint modificato! " : "§c§lFIM: §e" + n + " plugin fingerprint change(s) pending! "));
+        TextComponent btn = new TextComponent(it ? "§b§l[Clicca per Rivedere]" : "§b§l[Click to Review]");
+        btn.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
+                new ComponentBuilder(it ? "§7Apre la lista cliccabile (/opguard fim review)" : "§7Open clickable FIM review (/opguard fim review)").create()));
+        btn.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/opguard fim review"));
+        msg.addExtra(btn);
+        p.spigot().sendMessage(msg);
     }
 
     private void handleAudit(CommandSender s, String[] args) {
@@ -328,7 +449,7 @@ public final class OpGuardCommand implements TabExecutor {
         if (args.length == 2) {
             if (args[0].equalsIgnoreCase("whitelist")) return List.of("add", "remove", "list", "clear");
             if (args[0].equalsIgnoreCase("blockcmd")) return List.of("add", "remove", "list");
-            if (args[0].equalsIgnoreCase("fim")) return List.of("check", "accept");
+            if (args[0].equalsIgnoreCase("fim")) return List.of("review", "check", "accept", "reject");
             if (args[0].equalsIgnoreCase("discord")) return List.of("test");
             if (args[0].equalsIgnoreCase("audit")) return List.of("5", "10", "25");
         }
@@ -336,6 +457,14 @@ public final class OpGuardCommand implements TabExecutor {
             String pref = args[2].toLowerCase(Locale.ROOT);
             return Bukkit.getOnlinePlayers().stream().map(Player::getName)
                     .filter(n -> n.toLowerCase(Locale.ROOT).startsWith(pref)).toList();
+        }
+        if (args.length == 3 && args[0].equalsIgnoreCase("fim")
+                && (args[1].equalsIgnoreCase("accept") || args[1].equalsIgnoreCase("reject"))) {
+            String pref = args[2].toLowerCase(Locale.ROOT);
+            List<String> opts = new ArrayList<>();
+            if (args[1].equalsIgnoreCase("accept")) opts.add("all");
+            for (var c : plugin.getFim().getPendingChanges()) opts.add(c.fileName());
+            return opts.stream().filter(s -> s.toLowerCase(Locale.ROOT).startsWith(pref)).toList();
         }
         return List.of();
     }

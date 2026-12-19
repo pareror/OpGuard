@@ -54,7 +54,7 @@ public final class OpGuardPlugin extends JavaPlugin {
 
         if (getConfig().getBoolean("fim.enabled", true)
                 && getConfig().getBoolean("fim.check-on-startup", true)) {
-            Bukkit.getScheduler().runTaskAsynchronously(this, () -> fim.checkAndUpdateBaseline(false));
+            Bukkit.getScheduler().runTaskAsynchronously(this, () -> fim.scan(true));
         }
 
         audit.log(AuditLogger.Severity.INFO, "STARTUP",

@@ -1,6 +1,7 @@
 package me.sc0la.opguard.auth;
 
 import me.sc0la.opguard.OpGuardPlugin;
+import me.sc0la.opguard.command.OpGuardCommand;
 import me.sc0la.opguard.storage.AuditLogger;
 import me.sc0la.opguard.storage.OperatorStore;
 import me.sc0la.opguard.util.CompatUtil;
@@ -219,6 +220,7 @@ public final class AuthSessionManager {
                 p.setOp(true);
                 plugin.getStore().saveAsync();
             }
+            Bukkit.getScheduler().runTaskLater(plugin, () -> OpGuardCommand.sendFimNotificationIfPending(plugin, p), 15L);
             return;
         }
 
@@ -241,6 +243,7 @@ public final class AuthSessionManager {
                 p.setOp(true);
                 plugin.getStore().saveAsync();
             }
+            Bukkit.getScheduler().runTaskLater(plugin, () -> OpGuardCommand.sendFimNotificationIfPending(plugin, p), 15L);
             return;
         }
 
@@ -424,6 +427,7 @@ public final class AuthSessionManager {
         }
         plugin.getStore().saveAsync();
         p.updateCommands();
+        Bukkit.getScheduler().runTaskLater(plugin, () -> OpGuardCommand.sendFimNotificationIfPending(plugin, p), 10L);
     }
 
     public void tickOneSecond() {

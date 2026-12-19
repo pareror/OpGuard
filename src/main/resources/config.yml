@@ -128,6 +128,8 @@ fim:
   enabled: true
   # Check plugins/*.jar hashes on startup and alert if a JAR was added, modified, or removed!
   check-on-startup: true
+  # Allow verified & authenticated OPs/admins to click [ACCEPT]/[REJECT] in chat (/opguard fim review)
+  allow-ingame-verified-review: true
 
 # ------------------------------------------------------------------------------
 # 6. Optional Chat Word Filter (Legacy Compatibility — Disabled by Default)

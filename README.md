@@ -66,7 +66,9 @@
 
 | Command | Permission | Notes |
 | :--- | :--- | :--- |
-| `/opguard status\|check\|audit\|blockcmd\|fim\|discord\|reload` | `opguard.admin` | General management, FIM & Discord test |
+| `/opguard status\|check\|audit\|blockcmd\|reload` | `opguard.admin` | General management & audit log |
+| `/opguard fim <review\|check\|accept\|reject>` | `opguard.admin` | Interactive clickable SHA-256 FIM review, accept or quarantine |
+| `/opguard discord test` | `opguard.admin` | Send a live test embed to Discord webhook |
 | `/opguard whitelist <add\|remove\|list\|clear>` | Console-only (default) | Prevents in-game tampering |
 | `/opguard clearops` / `/opguard resetauth <player>` | Console-only | Emergency recovery |
 | `/op <player>` | `opguard.op` | Requires player in verified whitelist |
