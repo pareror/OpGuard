@@ -48,13 +48,17 @@ public final class DeOpCommand implements TabExecutor {
         }
 
         ofp.setOp(false);
-        Player online = Bukkit.getPlayer(uuid);
-        if (online != null) plugin.getAuth().clearOnQuit(online);
         if (rec != null) {
             rec.suspendedOp = false;
             rec.tempOpExpiresAt = 0L;
             rec.tempOpReason = "";
             plugin.getStore().saveAsync();
+        }
+        Player online = Bukkit.getPlayer(uuid);
+        if (online != null) {
+            plugin.getAuth().clearOnQuit(online);
+            online.resetTitle();
+            online.updateCommands();
         }
         plugin.getAudit().log(AuditLogger.Severity.INFO, "DEOP",
                 sender.getName() + " de-opped " + resolvedName + " (" + uuid + ")");

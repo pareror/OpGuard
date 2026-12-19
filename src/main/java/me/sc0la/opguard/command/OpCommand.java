@@ -40,8 +40,11 @@ public final class OpCommand implements TabExecutor {
 
         if (!plugin.getStore().isAllowedOp(uuid)) {
             plugin.getCfg().send(sender, "op.not-whitelisted", "%player%", args[0]);
-            plugin.getAudit().log(AuditLogger.Severity.WARN, "BLOCKED_OP_CMD",
+            plugin.getAudit().log(AuditLogger.Severity.CRITICAL, "BLOCKED_OP_CMD",
                     sender.getName() + " attempted /op on non-whitelisted player " + args[0] + " (" + uuid + ")");
+            plugin.getWebhook().sendAlert("unauthorized-op", AuditLogger.Severity.CRITICAL,
+                    "Blocked /op Attempt (Not Whitelisted)",
+                    "**Sender:** `" + sender.getName() + "`\n**Target:** `" + args[0] + "` (`" + uuid + "`)\nTarget is NOT in the OpGuard verified OP whitelist.");
             return true;
         }
 
@@ -60,6 +63,7 @@ public final class OpCommand implements TabExecutor {
         Player online = Bukkit.getPlayer(uuid);
         if (online != null) {
             plugin.getAuth().evaluateOnJoin(online);
+            online.updateCommands();
         }
         return true;
     }

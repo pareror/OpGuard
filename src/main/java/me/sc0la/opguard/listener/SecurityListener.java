@@ -154,11 +154,31 @@ public final class SecurityListener implements Listener {
         }
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.HIGHEST)
     public void onCommandSend(PlayerCommandSendEvent e) {
+        Player p = e.getPlayer();
+
+        // 1. Always hide OpGuard staff/auth commands from players who are NOT protected staff or authorized admins!
+        boolean isProtected = plugin.getAuth().isProtectedStaff(p);
+        boolean isAdmin = p.hasPermission("opguard.admin");
+        boolean canOp = p.hasPermission("opguard.op");
+        boolean canDeop = p.hasPermission("opguard.deop");
+        boolean canTempOp = p.hasPermission("opguard.tempop");
+
+        e.getCommands().removeIf(raw -> {
+            String base = CompatUtil.normalizeBaseCommand(raw);
+            if (!isProtected && AUTH_ALLOWED_CMDS.contains(base)) return true;
+            if (!isProtected && base.equals("oplock")) return true;
+            if (!isAdmin && (base.equals("opguard") || base.equals("og"))) return true;
+            if (!canOp && base.equals("op")) return true;
+            if (!canDeop && base.equals("deop")) return true;
+            if (!canTempOp && base.equals("tempop")) return true;
+            return false;
+        });
+
+        // 2. Hide configured blocked commands from Tab-Complete
         if (!plugin.getConfig().getBoolean("command-guard.enabled", true)) return;
         if (!plugin.getConfig().getBoolean("command-guard.hide-from-tab-complete", true)) return;
-        Player p = e.getPlayer();
         boolean opBypass = plugin.getConfig().getBoolean("command-guard.op-bypass", false)
                 && plugin.getSecurity().canUsePrivileged(p);
         boolean permBypass = p.isPermissionSet("opguard.bypass.commands") && p.hasPermission("opguard.bypass.commands");

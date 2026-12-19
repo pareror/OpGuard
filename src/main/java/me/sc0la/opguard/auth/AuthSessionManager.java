@@ -101,6 +101,7 @@ public final class AuthSessionManager {
             }
             plugin.getStore().saveAsync();
         }
+        p.updateCommands();
     }
 
     public void cancelWizard(Player p, OperatorStore.OperatorRecord rec) {
@@ -273,6 +274,7 @@ public final class AuthSessionManager {
         long timeoutSec = plugin.getConfig().getLong("auth.timeout-seconds", 60L);
         long deadline = timeoutSec > 0 ? System.currentTimeMillis() + timeoutSec * 1000L : Long.MAX_VALUE;
         quarantined.put(p.getUniqueId(), new QuarantineState(deadline, needsSetup));
+        p.updateCommands();
 
         String mode = getAuthMode();
         String hint = switch (mode) {
@@ -421,6 +423,7 @@ public final class AuthSessionManager {
             }
         }
         plugin.getStore().saveAsync();
+        p.updateCommands();
     }
 
     public void tickOneSecond() {
@@ -437,6 +440,9 @@ public final class AuthSessionManager {
                 QrCodeGenerator.removeQrMaps(plugin, p);
                 plugin.getAudit().log(AuditLogger.Severity.WARN, "AUTH_TIMEOUT",
                         "Staff/OP " + p.getName() + " timed out during auth from IP " + getIp(p));
+                plugin.getWebhook().sendAlert("auth-failed", AuditLogger.Severity.WARN,
+                        "Staff Authentication Timed Out",
+                        "**Player:** `" + p.getName() + "`\n**IP:** `" + getIp(p) + "`\nKicked after exceeding authentication timeout.");
                 p.kickPlayer(plugin.getCfg().rawMsg("auth.timeout-kick"));
                 continue;
             }

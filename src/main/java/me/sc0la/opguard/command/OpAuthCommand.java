@@ -21,6 +21,10 @@ public final class OpAuthCommand implements TabExecutor {
             sender.sendMessage("Players only.");
             return true;
         }
+        if (!plugin.getAuth().isProtectedStaff(p)) {
+            p.sendMessage(plugin.getCfg().rawMsg("unknown-command-mask"));
+            return true;
+        }
         if (args.length < 1) {
             plugin.getCfg().send(p, "invalid-usage", "%usage%", "/opauth <pin|2fa-code|backup-code>");
             return true;

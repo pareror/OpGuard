@@ -158,8 +158,17 @@ public final class OpGuardCommand implements TabExecutor {
                 }
                 OfflinePlayer ofp = Bukkit.getOfflinePlayer(uuid);
                 if (ofp.isOp()) ofp.setOp(false);
+                var rec = plugin.getStore().get(uuid);
+                if (rec != null) {
+                    rec.suspendedOp = false;
+                    plugin.getStore().saveAsync();
+                }
                 Player online = Bukkit.getPlayer(uuid);
-                if (online != null) plugin.getAuth().clearOnQuit(online);
+                if (online != null) {
+                    plugin.getAuth().clearOnQuit(online);
+                    online.resetTitle();
+                    online.updateCommands();
+                }
                 plugin.getAudit().log(AuditLogger.Severity.WARN, "WHITELIST_REMOVE",
                         s.getName() + " removed " + args[2] + " (" + uuid + ") from verified OP whitelist and revoked OP.");
                 s.sendMessage(plugin.getCfg().rawMsg("prefix") + "§eRemoved §f" + args[2] + " §efrom whitelist and revoked OP.");
@@ -200,10 +209,17 @@ public final class OpGuardCommand implements TabExecutor {
         int count = 0;
         for (OfflinePlayer ofp : Bukkit.getOperators()) {
             ofp.setOp(false);
+            var rec = plugin.getStore().get(ofp.getUniqueId());
+            if (rec != null) rec.suspendedOp = false;
             Player online = Bukkit.getPlayer(ofp.getUniqueId());
-            if (online != null) plugin.getAuth().clearOnQuit(online);
+            if (online != null) {
+                plugin.getAuth().clearOnQuit(online);
+                online.resetTitle();
+                online.updateCommands();
+            }
             count++;
         }
+        plugin.getStore().saveAsync();
         plugin.getAudit().log(AuditLogger.Severity.WARN, "CLEAR_ALL_OPS",
                 "Console revoked OP status from " + count + " operators.");
         s.sendMessage(plugin.getCfg().rawMsg("prefix") + "§eRevoked OP status from §f" + count + " §eoperators.");

@@ -21,6 +21,10 @@ public final class OpLockCommand implements TabExecutor {
             sender.sendMessage("Players only.");
             return true;
         }
+        if (!plugin.getAuth().isProtectedStaff(p)) {
+            p.sendMessage(plugin.getCfg().rawMsg("unknown-command-mask"));
+            return true;
+        }
         plugin.getAuth().manualLock(p);
         return true;
     }

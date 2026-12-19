@@ -32,7 +32,7 @@ public final class OpSetupCommand implements TabExecutor {
             return true;
         }
         if (!plugin.getAuth().isProtectedStaff(p)) {
-            plugin.getCfg().send(p, "no-permission");
+            p.sendMessage(plugin.getCfg().rawMsg("unknown-command-mask"));
             return true;
         }
 
