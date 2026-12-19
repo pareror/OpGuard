@@ -295,8 +295,8 @@ public final class OpSetupCommand implements TabExecutor {
             generateAndSendBackupCodes(p, rec);
         } else {
             plugin.getCfg().send(p, "auth.setup-totp-invalid-code");
-            p.sendTitle(plugin.getCfg().rawMsg("auth.wizard-badcode-title"),
-                    plugin.getCfg().rawMsg("auth.wizard-badcode-subtitle"), 5, 45, 10);
+            me.sc0la.opguard.util.CompatUtil.sendActionBar(p,
+                    plugin.getCfg().rawMsg("auth.wizard-badcode-title") + " §8| " + plugin.getCfg().rawMsg("auth.wizard-badcode-subtitle"));
             p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
         }
     }

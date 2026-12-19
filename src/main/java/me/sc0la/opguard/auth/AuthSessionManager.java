@@ -139,9 +139,15 @@ public final class AuthSessionManager {
             case PIN_VERIFY_OLD_PIN -> "auth.wizard-pin-old";
             case PIN_VERIFY_OLD_TOTP -> "auth.wizard-pin-totp";
         };
+        String actionbar = plugin.getCfg().rawMsg(prefixKey + "-actionbar");
+        // Never draw center-screen Title/Subtitle while holding the QR Map (keeps the QR 100% clear for phone scanning!)
+        if (step == WizardStep.TOTP_VERIFY_CODE) {
+            if (initial) p.resetTitle();
+            CompatUtil.sendActionBar(p, actionbar);
+            return;
+        }
         String title = plugin.getCfg().rawMsg(prefixKey + "-title");
         String subtitle = plugin.getCfg().rawMsg(prefixKey + "-subtitle");
-        String actionbar = plugin.getCfg().rawMsg(prefixKey + "-actionbar");
         p.sendTitle(title, subtitle, initial ? 5 : 0, 80, 10);
         CompatUtil.sendActionBar(p, actionbar);
     }
