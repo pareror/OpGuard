@@ -63,8 +63,8 @@ auth:
   # Give a temporary in-game QR Code Map during /opsetup totp so staff can scan directly with Google Authenticator!
   qr-map-enabled: true
 
-  # Trust the same IP address for this many hours after successful auth (set 0 to require /opauth on EVERY join!)
-  ip-session-hours: 12
+  # Trust the same IP address for this many hours after successful auth (0 = always require /opauth on EVERY join!)
+  ip-session-hours: 0
 
   # Seconds allowed to authenticate before auto-kick (0 = no timeout)
   timeout-seconds: 60

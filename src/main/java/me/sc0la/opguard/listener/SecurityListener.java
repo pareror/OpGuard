@@ -74,11 +74,15 @@ public final class SecurityListener implements Listener {
             return;
         }
 
-        // 2. Quarantine Freeze check (allow ONLY auth/setup commands)
+        // 2. Quarantine Freeze / Setup Wizard Lock check (allow ONLY auth/setup commands)
         if (plugin.getAuth().isQuarantined(p.getUniqueId())) {
             if (!AUTH_ALLOWED_CMDS.contains(base) || allCmds.size() > 1) {
                 e.setCancelled(true);
-                plugin.getCfg().send(p, "auth.quarantined-action");
+                if (plugin.getAuth().isInSetupWizard(p.getUniqueId())) {
+                    plugin.getAuth().sendWizardReminder(p);
+                } else {
+                    plugin.getCfg().send(p, "auth.quarantined-action");
+                }
             }
             return;
         }
@@ -401,7 +405,11 @@ public final class SecurityListener implements Listener {
         Player p = e.getPlayer();
         if (plugin.getAuth().isQuarantined(p.getUniqueId())) {
             e.setCancelled(true);
-            plugin.getCfg().send(p, "auth.quarantined-action");
+            if (plugin.getAuth().isInSetupWizard(p.getUniqueId())) {
+                Bukkit.getScheduler().runTask(plugin, () -> plugin.getAuth().sendWizardReminder(p));
+            } else {
+                plugin.getCfg().send(p, "auth.quarantined-action");
+            }
             return;
         }
         if (p.isOp() && !plugin.getStore().isAllowedOp(p.getUniqueId())) {

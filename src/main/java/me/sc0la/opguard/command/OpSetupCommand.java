@@ -1,6 +1,7 @@
 package me.sc0la.opguard.command;
 
 import me.sc0la.opguard.OpGuardPlugin;
+import me.sc0la.opguard.auth.AuthSessionManager;
 import me.sc0la.opguard.auth.CryptoUtil;
 import me.sc0la.opguard.auth.QrCodeGenerator;
 import me.sc0la.opguard.storage.AuditLogger;
@@ -38,36 +39,46 @@ public final class OpSetupCommand implements TabExecutor {
         OperatorStore.OperatorRecord rec = plugin.getStore().getOrCreate(p.getUniqueId(), p.getName());
         String mode = plugin.getAuth().getAuthMode();
 
-        // Must authenticate FIRST if already configured and currently quarantined!
-        if (rec.hasConfiguredForMode(mode) && plugin.getAuth().isQuarantined(p.getUniqueId())) {
+        // Must authenticate FIRST if already configured and currently in login Quarantine!
+        if (rec.hasConfiguredForMode(mode) && plugin.getAuth().isAuthQuarantined(p.getUniqueId())) {
             plugin.getCfg().send(p, "auth.quarantined-action");
             return true;
         }
 
         if (args.length < 1) {
             plugin.getCfg().send(p, "invalid-usage", "%usage%",
-                    "/opsetup <pin <4-16 chars> | totp | confirm <6-digit-code> [confirm] | confirm-pin <6-digit-code> | backup>");
+                    "/opsetup <pin <4-16 chars> | totp | accept | confirm <6-digit> | confirm-pin <old> | cancel | backup>");
             return true;
         }
 
         String sub = args[0].toLowerCase(Locale.ROOT);
         switch (sub) {
+            case "cancel" -> {
+                if (!plugin.getAuth().isInSetupWizard(p.getUniqueId())) {
+                    plugin.getCfg().send(p, "auth.wizard-none");
+                } else {
+                    plugin.getAuth().cancelWizard(p, rec);
+                }
+            }
             case "pin" -> handleSetupPin(p, rec, mode, args);
-            case "confirm-pin" -> handleConfirmPinSwitch(p, rec, mode, args);
+            case "confirm-pin" -> handleConfirmPin(p, rec, mode, args);
             case "totp" -> handleSetupTotp(p, rec, mode);
+            case "accept" -> handleAcceptTotpReplace(p, rec, mode);
             case "confirm" -> handleConfirmTotp(p, rec, mode, args);
             case "backup" -> {
                 if (plugin.getAuth().isQuarantined(p.getUniqueId())) {
-                    plugin.getCfg().send(p, "auth.quarantined-action");
+                    plugin.getAuth().sendWizardReminder(p);
                     return true;
                 }
                 generateAndSendBackupCodes(p, rec);
             }
             default -> plugin.getCfg().send(p, "invalid-usage", "%usage%",
-                    "/opsetup <pin <newPin>|totp|confirm <code> [confirm]|confirm-pin <code>|backup>");
+                    "/opsetup <pin <newPin> | totp | accept | confirm <6-digit> | confirm-pin <old> | cancel | backup>");
         }
         return true;
     }
+
+    // --- PIN Setup / Change / Switch from TOTP ---
 
     private void handleSetupPin(Player p, OperatorStore.OperatorRecord rec, String mode, String[] args) {
         if (mode.equals("TOTP")) {
@@ -80,43 +91,82 @@ public final class OpSetupCommand implements TabExecutor {
         }
         final String rawPin = args[1];
 
-        // Mutually exclusive: if TOTP 2FA is currently active, require explicit Authenticator verification before disabling TOTP!
+        // Case 1: TOTP 2FA is active -> enter Wizard Lock and require current 6-digit Authenticator code!
         if (rec.hasTotp()) {
             rec.pendingPinRaw = rawPin;
-            rec.pendingPinExpiresAt = System.currentTimeMillis() + 60_000L;
-            plugin.getCfg().send(p, "auth.setup-pin-replace-totp-warning");
+            rec.pendingPinExpiresAt = System.currentTimeMillis() + 180_000L;
+            plugin.getAuth().startWizard(p, rec, AuthSessionManager.WizardStep.PIN_VERIFY_OLD_TOTP);
+            sendWizardBox(p, "auth.wizard-chat-pin-totp");
             p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 0.8f);
             return;
         }
 
+        // Case 2: Existing PIN is already active -> enter Wizard Lock and require current PIN verification!
+        if (rec.hasPin()) {
+            rec.pendingPinRaw = rawPin;
+            rec.pendingPinExpiresAt = System.currentTimeMillis() + 180_000L;
+            plugin.getAuth().startWizard(p, rec, AuthSessionManager.WizardStep.PIN_VERIFY_OLD_PIN);
+            sendWizardBox(p, "auth.wizard-chat-pin-old");
+            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 0.8f);
+            return;
+        }
+
+        // Case 3: First-time PIN setup -> apply directly!
         applyPinAsync(p, rec, rawPin, false, -1L);
     }
 
-    private void handleConfirmPinSwitch(Player p, OperatorStore.OperatorRecord rec, String mode, String[] args) {
+    private void handleConfirmPin(Player p, OperatorStore.OperatorRecord rec, String mode, String[] args) {
         if (mode.equals("TOTP")) {
             plugin.getCfg().send(p, "auth.mode-disallowed", "%mode%", mode);
             return;
         }
-        if (!rec.hasTotp() || rec.pendingPinRaw == null || rec.pendingPinRaw.isEmpty()
+        var ws = plugin.getAuth().getWizard(p.getUniqueId());
+        if (ws == null || rec.pendingPinRaw == null || rec.pendingPinRaw.isEmpty()
                 || System.currentTimeMillis() > rec.pendingPinExpiresAt) {
             rec.pendingPinRaw = "";
             plugin.getCfg().send(p, "auth.setup-pin-no-pending");
             return;
         }
         if (args.length < 2) {
-            plugin.getCfg().send(p, "invalid-usage", "%usage%", "/opsetup confirm-pin <current-6-digit-2fa-code>");
+            plugin.getAuth().sendWizardReminder(p);
             return;
         }
-        long matchedStep = CryptoUtil.verifyTotpAntiReplay(rec.totpSecret, args[1], rec.lastTotpStep);
-        if (matchedStep <= 0) {
-            plugin.getCfg().send(p, "auth.setup-totp-invalid-code");
-            p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
+
+        final String verificationInput = args[1];
+        final String newPinRaw = rec.pendingPinRaw;
+
+        if (ws.step == AuthSessionManager.WizardStep.PIN_VERIFY_OLD_TOTP && rec.hasTotp()) {
+            long matchedStep = CryptoUtil.verifyTotpAntiReplay(rec.totpSecret, verificationInput, rec.lastTotpStep);
+            if (matchedStep <= 0) {
+                plugin.getCfg().send(p, "auth.setup-totp-invalid-code");
+                p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
+                return;
+            }
+            rec.pendingPinRaw = "";
+            rec.pendingPinExpiresAt = 0L;
+            applyPinAsync(p, rec, newPinRaw, true, matchedStep);
             return;
         }
-        final String rawPin = rec.pendingPinRaw;
-        rec.pendingPinRaw = "";
-        rec.pendingPinExpiresAt = 0L;
-        applyPinAsync(p, rec, rawPin, true, matchedStep);
+
+        if (ws.step == AuthSessionManager.WizardStep.PIN_VERIFY_OLD_PIN && rec.hasPin()) {
+            final String curSalt = rec.pinSalt;
+            final String curHash = rec.pinHash;
+            CompletableFuture.supplyAsync(() -> CryptoUtil.verifyPin(verificationInput, curSalt, curHash))
+                    .thenAccept(valid -> Bukkit.getScheduler().runTask(plugin, () -> {
+                        if (!p.isOnline()) return;
+                        if (!valid) {
+                            plugin.getCfg().send(p, "auth.setup-pin-old-invalid");
+                            p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
+                            return;
+                        }
+                        rec.pendingPinRaw = "";
+                        rec.pendingPinExpiresAt = 0L;
+                        applyPinAsync(p, rec, newPinRaw, false, -1L);
+                    }));
+            return;
+        }
+
+        plugin.getCfg().send(p, "auth.setup-pin-no-pending");
     }
 
     private void applyPinAsync(Player p, OperatorStore.OperatorRecord rec, String rawPin, boolean disabledTotp, long matchedStep) {
@@ -137,7 +187,9 @@ public final class OpSetupCommand implements TabExecutor {
 
             plugin.getAuth().unlockSession(p, rec);
             plugin.getCfg().send(p, disabledTotp ? "auth.setup-pin-replaced-totp" : "auth.setup-pin-success");
-            p.resetTitle();
+            p.sendTitle(plugin.getCfg().rawMsg("auth.wizard-done-title"),
+                    plugin.getCfg().rawMsg(disabledTotp ? "auth.wizard-done-pin-replaced" : "auth.wizard-done-pin"),
+                    5, 50, 15);
             p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.3f);
             plugin.getAudit().log(AuditLogger.Severity.INFO, "AUTH_SETUP",
                     "Staff/OP " + p.getName() + (disabledTotp
@@ -146,28 +198,58 @@ public final class OpSetupCommand implements TabExecutor {
         }));
     }
 
+    // --- TOTP 2FA Guided 2-Step Wizard ---
+
     private void handleSetupTotp(Player p, OperatorStore.OperatorRecord rec, String mode) {
         if (mode.equals("PIN")) {
             plugin.getCfg().send(p, "auth.mode-disallowed", "%mode%", mode);
             return;
         }
+
+        // Step 1 (if PIN is active): lock player in Setup Wizard and require explicit `/opsetup accept` BEFORE issuing QR!
+        if (rec.hasPin()) {
+            rec.pendingTotpReplacesPin = true;
+            rec.pendingTotpSecret = "";
+            plugin.getAuth().startWizard(p, rec, AuthSessionManager.WizardStep.TOTP_CONFIRM_REPLACE);
+            sendWizardBox(p, "auth.wizard-chat-totp-replace");
+            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 0.8f);
+            return;
+        }
+
+        // No existing PIN: go straight to Step 2 (issue QR Map & lock player in verification Wizard!)
+        rec.pendingTotpReplacesPin = false;
+        issueQrAndStartVerifyWizard(p, rec);
+    }
+
+    private void handleAcceptTotpReplace(Player p, OperatorStore.OperatorRecord rec, String mode) {
+        if (mode.equals("PIN")) {
+            plugin.getCfg().send(p, "auth.mode-disallowed", "%mode%", mode);
+            return;
+        }
+        var ws = plugin.getAuth().getWizard(p.getUniqueId());
+        if (ws == null || ws.step != AuthSessionManager.WizardStep.TOTP_CONFIRM_REPLACE) {
+            plugin.getCfg().send(p, "auth.wizard-none");
+            return;
+        }
+        issueQrAndStartVerifyWizard(p, rec);
+    }
+
+    private void issueQrAndStartVerifyWizard(Player p, OperatorStore.OperatorRecord rec) {
         String secret = CryptoUtil.generateTotpSecret();
         rec.pendingTotpSecret = secret;
-        boolean replacingPin = rec.hasPin();
-        rec.pendingTotpReplacesPin = replacingPin;
-
-        plugin.getCfg().send(p, "auth.setup-totp-secret", "%secret%", secret);
-        if (replacingPin) {
-            plugin.getCfg().send(p, "auth.setup-totp-replace-pin-warning");
-        } else {
-            plugin.getCfg().send(p, "auth.setup-totp-confirm");
-        }
+        plugin.getAuth().startWizard(p, rec, AuthSessionManager.WizardStep.TOTP_VERIFY_CODE);
 
         if (plugin.getConfig().getBoolean("auth.qr-map-enabled", true)) {
             String issuer = plugin.getConfig().getString("auth.totp-issuer", "OpGuard");
             String uri = CryptoUtil.buildOtpAuthUri(issuer, p.getName(), secret);
             QrCodeGenerator.giveQrMap(plugin, p, uri);
         }
+
+        p.sendMessage("§8§m----------------------------------------");
+        plugin.getCfg().send(p, "auth.setup-totp-secret", "%secret%", secret);
+        plugin.getCfg().send(p, "auth.wizard-chat-totp-verify");
+        p.sendMessage("§8§m----------------------------------------");
+        p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1.2f);
     }
 
     private void handleConfirmTotp(Player p, OperatorStore.OperatorRecord rec, String mode, String[] args) {
@@ -175,23 +257,14 @@ public final class OpSetupCommand implements TabExecutor {
             plugin.getCfg().send(p, "auth.mode-disallowed", "%mode%", mode);
             return;
         }
+        var ws = plugin.getAuth().getWizard(p.getUniqueId());
+        if (ws != null && ws.step == AuthSessionManager.WizardStep.TOTP_CONFIRM_REPLACE) {
+            plugin.getAuth().sendWizardReminder(p);
+            return;
+        }
         if (args.length < 2 || rec.pendingTotpSecret == null || rec.pendingTotpSecret.isEmpty()) {
             plugin.getCfg().send(p, "invalid-usage", "%usage%", "/opsetup totp -> /opsetup confirm <6-digit-code>");
             return;
-        }
-
-        // If replacing an active PIN, require explicit confirmation keyword ("confirm" / "yes" / "si") in addition to the valid 6-digit TOTP code!
-        boolean replacingPin = rec.hasPin() || rec.pendingTotpReplacesPin;
-        if (replacingPin) {
-            boolean explicitAck = args.length >= 3 && (args[2].equalsIgnoreCase("confirm")
-                    || args[2].equalsIgnoreCase("yes")
-                    || args[2].equalsIgnoreCase("si")
-                    || args[2].equalsIgnoreCase("replace"));
-            if (!explicitAck) {
-                plugin.getCfg().send(p, "auth.setup-totp-explicit-confirm-required");
-                p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.8f);
-                return;
-            }
         }
 
         long matchedStep = CryptoUtil.verifyTotpAntiReplay(rec.pendingTotpSecret, args[1], -1L);
@@ -201,7 +274,7 @@ public final class OpSetupCommand implements TabExecutor {
             rec.totpEnabled = true;
             rec.lastTotpStep = matchedStep;
 
-            // Strictly mutually exclusive: disable & wipe PIN when activating TOTP 2FA!
+            // Strictly mutually exclusive: wipe & disable PIN when TOTP 2FA activates!
             boolean wipedPin = rec.hasPin();
             rec.pinSalt = "";
             rec.pinHash = "";
@@ -211,7 +284,9 @@ public final class OpSetupCommand implements TabExecutor {
 
             plugin.getAuth().unlockSession(p, rec);
             plugin.getCfg().send(p, wipedPin ? "auth.setup-totp-replaced-pin" : "auth.setup-totp-success");
-            p.resetTitle();
+            p.sendTitle(plugin.getCfg().rawMsg("auth.wizard-done-title"),
+                    plugin.getCfg().rawMsg(wipedPin ? "auth.wizard-done-totp-replaced" : "auth.wizard-done-totp"),
+                    5, 60, 15);
             p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.3f);
             plugin.getAudit().log(AuditLogger.Severity.INFO, "AUTH_SETUP",
                     "Staff/OP " + p.getName() + (wipedPin
@@ -220,8 +295,16 @@ public final class OpSetupCommand implements TabExecutor {
             generateAndSendBackupCodes(p, rec);
         } else {
             plugin.getCfg().send(p, "auth.setup-totp-invalid-code");
+            p.sendTitle(plugin.getCfg().rawMsg("auth.wizard-badcode-title"),
+                    plugin.getCfg().rawMsg("auth.wizard-badcode-subtitle"), 5, 45, 10);
             p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
         }
+    }
+
+    private void sendWizardBox(Player p, String msgKey) {
+        p.sendMessage("§8§m----------------------------------------");
+        plugin.getCfg().send(p, msgKey);
+        p.sendMessage("§8§m----------------------------------------");
     }
 
     private void generateAndSendBackupCodes(Player p, OperatorStore.OperatorRecord rec) {
@@ -247,11 +330,8 @@ public final class OpSetupCommand implements TabExecutor {
     public List<String> onTabComplete(CommandSender sender, Command cmd, String alias, String[] args) {
         if (args.length == 1) {
             String pref = args[0].toLowerCase(Locale.ROOT);
-            return List.of("pin", "totp", "confirm", "confirm-pin", "backup").stream()
+            return List.of("pin", "totp", "accept", "confirm", "confirm-pin", "cancel", "backup").stream()
                     .filter(s -> s.startsWith(pref)).toList();
-        }
-        if (args.length == 3 && args[0].equalsIgnoreCase("confirm")) {
-            return List.of("confirm");
         }
         return List.of();
     }

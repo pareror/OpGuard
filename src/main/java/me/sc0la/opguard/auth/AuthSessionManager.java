@@ -17,7 +17,26 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public final class AuthSessionManager {
     private final OpGuardPlugin plugin;
+    public enum WizardStep {
+        TOTP_CONFIRM_REPLACE,
+        TOTP_VERIFY_CODE,
+        PIN_VERIFY_OLD_PIN,
+        PIN_VERIFY_OLD_TOTP
+    }
+
+    public static final class WizardSession {
+        public WizardStep step;
+        public long deadlineMs;
+        public int tickCounter = 0;
+
+        public WizardSession(WizardStep step, long deadlineMs) {
+            this.step = step;
+            this.deadlineMs = deadlineMs;
+        }
+    }
+
     private final Map<UUID, QuarantineState> quarantined = new ConcurrentHashMap<>();
+    private final Map<UUID, WizardSession> wizardSessions = new ConcurrentHashMap<>();
     private final Map<UUID, Long> authAttemptCooldown = new ConcurrentHashMap<>();
     private final Map<String, Long> ipLockouts = new ConcurrentHashMap<>();
 
@@ -35,16 +54,106 @@ public final class AuthSessionManager {
         this.plugin = plugin;
     }
 
-    public boolean isQuarantined(UUID uuid) {
+    public boolean isAuthQuarantined(UUID uuid) {
         return quarantined.containsKey(uuid);
+    }
+
+    public boolean isInSetupWizard(UUID uuid) {
+        return wizardSessions.containsKey(uuid);
+    }
+
+    public WizardSession getWizard(UUID uuid) {
+        return wizardSessions.get(uuid);
+    }
+
+    /**
+     * True when the player is immobilized either for login authentication OR during an active Setup Wizard.
+     */
+    public boolean isQuarantined(UUID uuid) {
+        return quarantined.containsKey(uuid) || wizardSessions.containsKey(uuid);
     }
 
     public int getQuarantinedCount() {
         return quarantined.size();
     }
 
+    public void startWizard(Player p, OperatorStore.OperatorRecord rec, WizardStep step) {
+        if (plugin.getConfig().getBoolean("auth.suspend-op-during-quarantine", true) && p.isOp()) {
+            p.setOp(false);
+            p.setAllowFlight(false);
+            p.setFlying(false);
+            rec.suspendedOp = true;
+            plugin.getStore().saveAsync();
+        }
+        WizardSession ws = new WizardSession(step, System.currentTimeMillis() + 180_000L);
+        wizardSessions.put(p.getUniqueId(), ws);
+        showWizardOverlay(p, step, true);
+    }
+
+    public void exitWizard(Player p, OperatorStore.OperatorRecord rec, boolean restoreOpIfNotQuarantined) {
+        wizardSessions.remove(p.getUniqueId());
+        QrCodeGenerator.removeQrMaps(plugin, p);
+        p.resetTitle();
+        if (restoreOpIfNotQuarantined && !isAuthQuarantined(p.getUniqueId()) && rec != null && rec.suspendedOp) {
+            rec.suspendedOp = false;
+            if (plugin.getStore().isAllowedOp(p.getUniqueId())) {
+                p.setOp(true);
+            }
+            plugin.getStore().saveAsync();
+        }
+    }
+
+    public void cancelWizard(Player p, OperatorStore.OperatorRecord rec) {
+        if (rec != null) {
+            rec.pendingTotpSecret = "";
+            rec.pendingTotpReplacesPin = false;
+            rec.pendingPinRaw = "";
+            rec.pendingPinExpiresAt = 0L;
+        }
+        exitWizard(p, rec, true);
+        plugin.getCfg().send(p, "auth.wizard-cancelled");
+        p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.7f);
+    }
+
+    public void sendWizardReminder(Player p) {
+        WizardSession ws = wizardSessions.get(p.getUniqueId());
+        if (ws == null) {
+            plugin.getCfg().send(p, "auth.quarantined-action");
+            return;
+        }
+        String key = switch (ws.step) {
+            case TOTP_CONFIRM_REPLACE -> "auth.wizard-chat-totp-replace";
+            case TOTP_VERIFY_CODE -> "auth.wizard-chat-totp-verify";
+            case PIN_VERIFY_OLD_PIN -> "auth.wizard-chat-pin-old";
+            case PIN_VERIFY_OLD_TOTP -> "auth.wizard-chat-pin-totp";
+        };
+        plugin.getCfg().send(p, key);
+    }
+
+    private void showWizardOverlay(Player p, WizardStep step, boolean initial) {
+        String prefixKey = switch (step) {
+            case TOTP_CONFIRM_REPLACE -> "auth.wizard-totp-replace";
+            case TOTP_VERIFY_CODE -> "auth.wizard-totp-verify";
+            case PIN_VERIFY_OLD_PIN -> "auth.wizard-pin-old";
+            case PIN_VERIFY_OLD_TOTP -> "auth.wizard-pin-totp";
+        };
+        String title = plugin.getCfg().rawMsg(prefixKey + "-title");
+        String subtitle = plugin.getCfg().rawMsg(prefixKey + "-subtitle");
+        String actionbar = plugin.getCfg().rawMsg(prefixKey + "-actionbar");
+        p.sendTitle(title, subtitle, initial ? 5 : 0, 80, 10);
+        CompatUtil.sendActionBar(p, actionbar);
+    }
+
     public void clearOnQuit(Player p) {
         quarantined.remove(p.getUniqueId());
+        wizardSessions.remove(p.getUniqueId());
+        OperatorStore.OperatorRecord rec = plugin.getStore().get(p.getUniqueId());
+        if (rec != null) {
+            rec.pendingTotpSecret = "";
+            rec.pendingTotpReplacesPin = false;
+            rec.pendingPinRaw = "";
+            rec.pendingPinExpiresAt = 0L;
+        }
         QrCodeGenerator.removeQrMaps(plugin, p);
     }
 
@@ -98,7 +207,7 @@ public final class AuthSessionManager {
 
         // 2. Check trusted IP session window
         String mode = getAuthMode();
-        long sessionHours = plugin.getConfig().getLong("auth.ip-session-hours", 12L);
+        long sessionHours = plugin.getConfig().getLong("auth.ip-session-hours", 0L);
         if (rec.hasConfiguredForMode(mode)
                 && sessionHours > 0
                 && ip.equals(rec.trustedIp)
@@ -296,11 +405,12 @@ public final class AuthSessionManager {
 
     public void unlockSession(Player p, OperatorStore.OperatorRecord rec) {
         quarantined.remove(p.getUniqueId());
+        wizardSessions.remove(p.getUniqueId());
         QrCodeGenerator.removeQrMaps(plugin, p);
         rec.failedAttempts = 0;
         rec.lockoutUntilMs = 0L;
         rec.trustedIp = getIp(p);
-        long hours = Math.max(0L, plugin.getConfig().getLong("auth.ip-session-hours", 12L));
+        long hours = Math.max(0L, plugin.getConfig().getLong("auth.ip-session-hours", 0L));
         rec.sessionExpiresAt = hours > 0 ? System.currentTimeMillis() + hours * 3_600_000L : 0L;
 
         // Restore suspended OP cleanly ONLY if still authorized!
@@ -330,11 +440,41 @@ public final class AuthSessionManager {
                 p.kickPlayer(plugin.getCfg().rawMsg("auth.timeout-kick"));
                 continue;
             }
+            if (wizardSessions.containsKey(entry.getKey())) {
+                // Wizard overlay handles actionbar/title cleanly while inside setup wizard
+                continue;
+            }
             if (st.needsSetup) {
                 CompatUtil.sendActionBar(p, plugin.getCfg().rawMsg("auth.actionbar-setup"));
             } else {
                 long remSec = st.deadlineMs == Long.MAX_VALUE ? 0 : Math.max(1, (st.deadlineMs - now) / 1000L);
                 CompatUtil.sendActionBar(p, plugin.getCfg().rawMsg("auth.actionbar-auth", "%seconds%", String.valueOf(remSec)));
+            }
+        }
+
+        // Tick active Setup Wizards (keep ActionBar + Title alive & auto-cancel after 3m timeout)
+        for (var entry : wizardSessions.entrySet()) {
+            Player p = Bukkit.getPlayer(entry.getKey());
+            if (p == null || !p.isOnline()) {
+                wizardSessions.remove(entry.getKey());
+                continue;
+            }
+            WizardSession ws = entry.getValue();
+            if (now >= ws.deadlineMs) {
+                OperatorStore.OperatorRecord rec = plugin.getStore().get(entry.getKey());
+                cancelWizard(p, rec);
+                continue;
+            }
+            ws.tickCounter++;
+            String prefixKey = switch (ws.step) {
+                case TOTP_CONFIRM_REPLACE -> "auth.wizard-totp-replace";
+                case TOTP_VERIFY_CODE -> "auth.wizard-totp-verify";
+                case PIN_VERIFY_OLD_PIN -> "auth.wizard-pin-old";
+                case PIN_VERIFY_OLD_TOTP -> "auth.wizard-pin-totp";
+            };
+            CompatUtil.sendActionBar(p, plugin.getCfg().rawMsg(prefixKey + "-actionbar"));
+            if (ws.tickCounter % 3 == 0) {
+                showWizardOverlay(p, ws.step, false);
             }
         }
     }
