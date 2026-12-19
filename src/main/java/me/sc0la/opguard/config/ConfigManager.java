@@ -10,6 +10,8 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import java.io.File;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.*;
 
 public final class ConfigManager {
@@ -27,10 +29,11 @@ public final class ConfigManager {
     }
 
     public void reload() {
-        plugin.saveDefaultConfig();
+        if (!plugin.getDataFolder().exists()) plugin.getDataFolder().mkdirs();
+        mergeMissingKeys("config.yml");
+        mergeMissingKeys("messages.yml");
+        mergeMissingKeys("messages_it.yml");
         plugin.reloadConfig();
-        ensureLocaleFile("messages.yml");
-        ensureLocaleFile("messages_it.yml");
 
         String lang = plugin.getConfig().getString("language", "en").toLowerCase(Locale.ROOT);
         String fileName = lang.equals("it") ? "messages_it.yml" : "messages.yml";
@@ -69,9 +72,55 @@ public final class ConfigManager {
         this.bannedWords = Collections.unmodifiableList(words);
     }
 
-    private void ensureLocaleFile(String name) {
-        File f = new File(plugin.getDataFolder(), name);
-        if (!f.exists()) plugin.saveResource(name, false);
+    /**
+     * Automatically appends new keys & comments from the JAR's default YAML without overwriting
+     * any existing user-configured values (so updating the plugin never requires resetting configs).
+     */
+    private void mergeMissingKeys(String resourceName) {
+        File target = new File(plugin.getDataFolder(), resourceName);
+        if (!target.exists()) {
+            plugin.saveResource(resourceName, false);
+            return;
+        }
+        try (var stream = plugin.getResource(resourceName)) {
+            if (stream == null) return;
+            YamlConfiguration defaults = YamlConfiguration.loadConfiguration(
+                    new InputStreamReader(stream, StandardCharsets.UTF_8));
+            YamlConfiguration current = YamlConfiguration.loadConfiguration(target);
+            int added = 0;
+            for (String key : defaults.getKeys(true)) {
+                if (defaults.isConfigurationSection(key)) {
+                    if (!current.contains(key, true)) {
+                        current.createSection(key);
+                        List<String> secComments = defaults.getComments(key);
+                        if (!secComments.isEmpty()) current.setComments(key, secComments);
+                    }
+                    continue;
+                }
+                if (!current.contains(key, true)) {
+                    current.set(key, defaults.get(key));
+                    List<String> comments = defaults.getComments(key);
+                    if (!comments.isEmpty()) current.setComments(key, comments);
+                    List<String> inline = defaults.getInlineComments(key);
+                    if (!inline.isEmpty()) current.setInlineComments(key, inline);
+                    added++;
+                }
+            }
+            if (added > 0) {
+                File tmp = new File(target.getParentFile(), target.getName() + ".tmp");
+                current.save(tmp);
+                try {
+                    Files.move(tmp.toPath(), target.toPath(),
+                            StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                } catch (Exception atomicEx) {
+                    Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                }
+                plugin.getLogger().info("Auto-updated " + resourceName + " with " + added
+                        + " new option(s) (existing settings preserved).");
+            }
+        } catch (Exception e) {
+            plugin.getLogger().warning("Could not auto-update " + resourceName + ": " + e.getMessage());
+        }
     }
 
     public String rawMsg(String key, String... replacements) {
