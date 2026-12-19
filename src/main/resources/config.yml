@@ -144,7 +144,7 @@ chat-filter:
 discord-webhook:
   enabled: false
   url: ""
-  server-name: "AetherMC 26.3"
+  server-name: "My Minecraft Server"
   rate-limit-ms: 1500
   events:
     unauthorized-op: true

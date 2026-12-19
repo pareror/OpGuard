@@ -31,6 +31,9 @@ public final class OperatorStore {
         public boolean totpEnabled = false;
         public long lastTotpStep = -1L; // Anti-replay!
         public String pendingTotpSecret = "";
+        public boolean pendingTotpReplacesPin = false;
+        public String pendingPinRaw = "";
+        public long pendingPinExpiresAt = 0L;
         public List<String> backupCodeHashes = new ArrayList<>();
 
         // IP-bound trusted session + Zero-Privilege Quarantine recovery

@@ -220,16 +220,20 @@ public final class AuthSessionManager {
         final var backupSnapshot = java.util.List.copyOf(rec.backupCodeHashes);
 
         CompletableFuture.supplyAsync(() -> {
-            // 1. Check TOTP (fast + anti-replay)
-            if ((mode.equals("TOTP") || mode.equals("BOTH")) && hasTotp) {
-                long matchedStep = CryptoUtil.verifyTotpAntiReplay(totpSecret, input, lastStep);
-                if (matchedStep > 0) return new AuthResult(true, matchedStep, -1);
+            // Strictly mutually exclusive primary auth:
+            // If TOTP is active, ONLY TOTP (or Backup Codes) is accepted — NEVER PIN.
+            // If TOTP is NOT active and PIN is set, ONLY PIN (or Backup Codes) is accepted.
+            if (hasTotp) {
+                if (mode.equals("TOTP") || mode.equals("BOTH")) {
+                    long matchedStep = CryptoUtil.verifyTotpAntiReplay(totpSecret, input, lastStep);
+                    if (matchedStep > 0) return new AuthResult(true, matchedStep, -1);
+                }
+            } else if (hasPin) {
+                if (mode.equals("PIN") || mode.equals("BOTH")) {
+                    if (CryptoUtil.verifyPin(input, salt, hash)) return new AuthResult(true, -1L, -1);
+                }
             }
-            // 2. Check PBKDF2 PIN (off main thread!)
-            if ((mode.equals("PIN") || mode.equals("BOTH")) && hasPin) {
-                if (CryptoUtil.verifyPin(input, salt, hash)) return new AuthResult(true, -1L, -1);
-            }
-            // 3. Check One-Time Backup Recovery Codes (off main thread!)
+            // One-Time Backup Recovery Codes (off main thread!)
             for (int i = 0; i < backupSnapshot.size(); i++) {
                 if (CryptoUtil.verifyBackupCode(input, backupSnapshot.get(i))) {
                     return new AuthResult(true, -1L, i);

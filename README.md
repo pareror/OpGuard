@@ -66,13 +66,13 @@
 
 | Command | Permission | Notes |
 | :--- | :--- | :--- |
-| `/opguard status\|check\|audit\|blockcmd\|fim\|reload` | `opguard.admin` | General management & FIM |
+| `/opguard status\|check\|audit\|blockcmd\|fim\|discord\|reload` | `opguard.admin` | General management, FIM & Discord test |
 | `/opguard whitelist <add\|remove\|list\|clear>` | Console-only (default) | Prevents in-game tampering |
 | `/opguard clearops` / `/opguard resetauth <player>` | Console-only | Emergency recovery |
 | `/op <player>` | `opguard.op` | Requires player in verified whitelist |
 | `/deop <player>` | `opguard.deop` | Revokes OP & active TempOP |
 | `/tempop <player> <duration> [reason]` | `opguard.tempop` | Auto-expiring temporary OP |
-| `/opsetup <pin\|totp\|confirm\|backup>` | Verified OP or `opguard.require-auth` | Configure Staff PIN, QR 2FA & Backup Codes |
+| `/opsetup <pin\|totp\|confirm\|confirm-pin\|backup>` | Verified OP or `opguard.require-auth` | Configure Staff PIN or QR 2FA (mutually exclusive) & Backup Codes |
 | `/opauth <pin\|2fa\|backup-code>` | Verified OP or `opguard.require-auth` | Unlock quarantined session (`/2fa`, `/staffauth`) |
 | `/oplock` | Verified OP or `opguard.require-auth` | Immediately lock session (Zero-Privilege Quarantine) |
 

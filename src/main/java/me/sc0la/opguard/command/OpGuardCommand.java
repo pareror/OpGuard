@@ -44,6 +44,13 @@ public final class OpGuardCommand implements TabExecutor {
             case "audit" -> handleAudit(sender, args);
             case "blockcmd" -> handleBlockCmd(sender, args);
             case "fim" -> handleFim(sender, isConsole, args);
+            case "discord" -> {
+                if (args.length >= 2 && args[1].equalsIgnoreCase("test")) {
+                    plugin.getWebhook().sendTest(sender);
+                } else {
+                    plugin.getCfg().send(sender, "invalid-usage", "%usage%", "/opguard discord test");
+                }
+            }
             case "resetauth" -> handleResetAuth(sender, isConsole, args);
             case "reload" -> {
                 plugin.getCfg().reload();
@@ -62,6 +69,7 @@ public final class OpGuardCommand implements TabExecutor {
         s.sendMessage(" §e/opguard check §7- Audit active operators against whitelist");
         s.sendMessage(" §e/opguard clearops §7- Strip OP from all operators (console)");
         s.sendMessage(" §e/opguard fim <check|accept> §7- Plugin JAR SHA-256 Integrity Monitor");
+        s.sendMessage(" §e/opguard discord test §7- Send a live test embed to Discord webhook");
         s.sendMessage(" §e/opguard audit [count] §7- View recent security audit entries");
         s.sendMessage(" §e/opguard blockcmd <add|remove|list> [cmd] §7- Blocked commands");
         s.sendMessage(" §e/opguard resetauth <player> §7- Reset Staff PIN/2FA/Lockout (console)");
@@ -298,13 +306,14 @@ public final class OpGuardCommand implements TabExecutor {
         if (!(sender instanceof ConsoleCommandSender) && !sender.hasPermission("opguard.admin")) return List.of();
         if (args.length == 1) {
             String pref = args[0].toLowerCase(Locale.ROOT);
-            return List.of("help", "status", "whitelist", "check", "clearops", "fim", "audit", "blockcmd", "resetauth", "reload")
+            return List.of("help", "status", "whitelist", "check", "clearops", "fim", "discord", "audit", "blockcmd", "resetauth", "reload")
                     .stream().filter(s -> s.startsWith(pref)).toList();
         }
         if (args.length == 2) {
             if (args[0].equalsIgnoreCase("whitelist")) return List.of("add", "remove", "list", "clear");
             if (args[0].equalsIgnoreCase("blockcmd")) return List.of("add", "remove", "list");
             if (args[0].equalsIgnoreCase("fim")) return List.of("check", "accept");
+            if (args[0].equalsIgnoreCase("discord")) return List.of("test");
             if (args[0].equalsIgnoreCase("audit")) return List.of("5", "10", "25");
         }
         if (args.length == 3 && args[0].equalsIgnoreCase("whitelist")) {

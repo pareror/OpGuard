@@ -40,11 +40,13 @@ public final class LogRedactionFilter extends AbstractFilter {
                     || lower.contains("/staffauth ")
                     || lower.contains("/opsetup pin ")
                     || lower.contains("/opsetup confirm ")
+                    || lower.contains("/opsetup confirm-pin ")
                     || lower.contains(":opauth ")
                     || lower.contains(":2fa ")
                     || lower.contains(":staffauth ")
                     || lower.contains(":opsetup pin ")
-                    || lower.contains(":opsetup confirm ")) {
+                    || lower.contains(":opsetup confirm ")
+                    || lower.contains(":opsetup confirm-pin ")) {
                 return Result.DENY;
             }
         }
