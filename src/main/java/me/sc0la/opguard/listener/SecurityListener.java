@@ -160,10 +160,11 @@ public final class SecurityListener implements Listener {
 
         // 1. Always hide OpGuard staff/auth commands from players who are NOT protected staff or authorized admins!
         boolean isProtected = plugin.getAuth().isProtectedStaff(p);
-        boolean isAdmin = p.hasPermission("opguard.admin");
-        boolean canOp = p.hasPermission("opguard.op");
-        boolean canDeop = p.hasPermission("opguard.deop");
-        boolean canTempOp = p.hasPermission("opguard.tempop");
+        boolean verifiedOp = plugin.getSecurity().canUsePrivileged(p);
+        boolean isAdmin = verifiedOp || p.hasPermission("opguard.admin");
+        boolean canOp = verifiedOp || p.hasPermission("opguard.op");
+        boolean canDeop = verifiedOp || p.hasPermission("opguard.deop");
+        boolean canTempOp = verifiedOp || p.hasPermission("opguard.tempop");
 
         e.getCommands().removeIf(raw -> {
             String base = CompatUtil.normalizeBaseCommand(raw);

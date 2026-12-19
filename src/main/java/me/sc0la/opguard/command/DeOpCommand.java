@@ -21,9 +21,18 @@ public final class DeOpCommand implements TabExecutor {
         this.plugin = plugin;
     }
 
+    private boolean canUseDeop(CommandSender sender) {
+        if (sender instanceof ConsoleCommandSender) return true;
+        if (sender instanceof Player p) {
+            if (plugin.getAuth().isQuarantined(p.getUniqueId())) return false;
+            return plugin.getSecurity().canUsePrivileged(p) || p.hasPermission("opguard.deop");
+        }
+        return sender.hasPermission("opguard.deop");
+    }
+
     @Override
     public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
-        if (!(sender instanceof ConsoleCommandSender) && !sender.hasPermission("opguard.deop")) {
+        if (!canUseDeop(sender)) {
             plugin.getCfg().send(sender, "no-permission");
             return true;
         }
@@ -68,7 +77,7 @@ public final class DeOpCommand implements TabExecutor {
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command cmd, String alias, String[] args) {
-        if (args.length == 1 && (sender instanceof ConsoleCommandSender || sender.hasPermission("opguard.deop"))) {
+        if (args.length == 1 && canUseDeop(sender)) {
             String prefix = args[0].toLowerCase();
             return Bukkit.getOperators().stream()
                     .map(OfflinePlayer::getName)

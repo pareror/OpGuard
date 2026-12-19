@@ -21,9 +21,18 @@ public final class OpCommand implements TabExecutor {
         this.plugin = plugin;
     }
 
+    private boolean canUseOp(CommandSender sender) {
+        if (sender instanceof ConsoleCommandSender) return true;
+        if (sender instanceof Player p) {
+            if (plugin.getAuth().isQuarantined(p.getUniqueId())) return false;
+            return plugin.getSecurity().canUsePrivileged(p) || p.hasPermission("opguard.op");
+        }
+        return sender.hasPermission("opguard.op");
+    }
+
     @Override
     public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
-        if (!(sender instanceof ConsoleCommandSender) && !sender.hasPermission("opguard.op")) {
+        if (!canUseOp(sender)) {
             plugin.getCfg().send(sender, "no-permission");
             return true;
         }
@@ -70,7 +79,7 @@ public final class OpCommand implements TabExecutor {
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command cmd, String alias, String[] args) {
-        if (args.length == 1 && (sender instanceof ConsoleCommandSender || sender.hasPermission("opguard.op"))) {
+        if (args.length == 1 && canUseOp(sender)) {
             String prefix = args[0].toLowerCase();
             return plugin.getStore().whitelisted().stream()
                     .map(r -> r.name)

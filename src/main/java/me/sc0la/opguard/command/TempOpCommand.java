@@ -23,9 +23,18 @@ public final class TempOpCommand implements TabExecutor {
         this.plugin = plugin;
     }
 
+    private boolean canUseTempOp(CommandSender sender) {
+        if (sender instanceof ConsoleCommandSender) return true;
+        if (sender instanceof Player p) {
+            if (plugin.getAuth().isQuarantined(p.getUniqueId())) return false;
+            return plugin.getSecurity().canUsePrivileged(p) || p.hasPermission("opguard.tempop");
+        }
+        return sender.hasPermission("opguard.tempop");
+    }
+
     @Override
     public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
-        if (!(sender instanceof ConsoleCommandSender) && !sender.hasPermission("opguard.tempop")) {
+        if (!canUseTempOp(sender)) {
             plugin.getCfg().send(sender, "no-permission");
             return true;
         }
@@ -94,7 +103,7 @@ public final class TempOpCommand implements TabExecutor {
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command cmd, String alias, String[] args) {
-        if (!(sender instanceof ConsoleCommandSender) && !sender.hasPermission("opguard.tempop")) return List.of();
+        if (!canUseTempOp(sender)) return List.of();
         if (args.length == 1) {
             String pref = args[0].toLowerCase(Locale.ROOT);
             return Bukkit.getOnlinePlayers().stream().map(Player::getName)

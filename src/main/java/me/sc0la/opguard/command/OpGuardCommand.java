@@ -29,10 +29,19 @@ public final class OpGuardCommand implements TabExecutor {
         this.plugin = plugin;
     }
 
+    private boolean hasAdminAccess(CommandSender sender) {
+        if (sender instanceof ConsoleCommandSender) return true;
+        if (sender instanceof Player p) {
+            if (plugin.getAuth().isQuarantined(p.getUniqueId())) return false;
+            return plugin.getSecurity().canUsePrivileged(p) || p.hasPermission("opguard.admin");
+        }
+        return sender.hasPermission("opguard.admin");
+    }
+
     @Override
     public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
         boolean isConsole = sender instanceof ConsoleCommandSender;
-        if (!isConsole && !sender.hasPermission("opguard.admin")) {
+        if (!hasAdminAccess(sender)) {
             sender.sendMessage(plugin.getCfg().rawMsg("unknown-command-mask"));
             return true;
         }
@@ -440,7 +449,7 @@ public final class OpGuardCommand implements TabExecutor {
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command cmd, String alias, String[] args) {
-        if (!(sender instanceof ConsoleCommandSender) && !sender.hasPermission("opguard.admin")) return List.of();
+        if (!hasAdminAccess(sender)) return List.of();
         if (args.length == 1) {
             String pref = args[0].toLowerCase(Locale.ROOT);
             return List.of("help", "status", "whitelist", "check", "clearops", "fim", "discord", "audit", "blockcmd", "resetauth", "reload")
