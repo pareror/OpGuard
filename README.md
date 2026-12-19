@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-2.1.0-10b981?style=for-the-badge" alt="Version"/>
+  <img src="https://img.shields.io/badge/Version-2.1.1-10b981?style=for-the-badge" alt="Version"/>
   <img src="https://img.shields.io/badge/Author-sc0la-06b6d4?style=for-the-badge" alt="Author"/>
   <img src="https://img.shields.io/badge/Platform-Spigot%20%7C%20Paper%201.20.5--26.3-0f172a?style=for-the-badge" alt="Platform"/>
   <img src="https://img.shields.io/badge/Java-21%2B-f59e0b?style=for-the-badge" alt="Java 21+"/>
@@ -45,20 +45,19 @@
 
 ## Quick Start (Spigot / Paper 1.20.5 – 26.3)
 
-1. Drop `OpGuard-2.1.0.jar` into `plugins/`.
-2. Start the server (Java 21+ / Java 25 for 26.3).
+1. Drop `OpGuard-2.1.1.jar` into `plugins/`.
+2. Start the server (Java 21+ / Java 25 for 26.3). `config.yml` and locale files auto-update seamlessly on upgrades without overwriting your settings!
 3. From the **server console**, whitelist your trusted operator(s):
    ```text
    opguard whitelist add <YourUsername>
    op <YourUsername>
    ```
-4. Join the server and set up your Staff PIN or In-Game QR 2FA:
+4. Join the server and follow the **Guided Setup Wizard** for Staff PIN or In-Game QR 2FA (mutually exclusive):
    ```text
    /opsetup pin <4-16 chars>
    /opsetup totp
-   /opsetup confirm <6-digit-code>
    ```
-5. Test quarantine immediately anytime with `/oplock` (or set `auth.ip-session-hours: 0` in `config.yml` to require `/opauth` on every join).
+5. Optionally connect **Discord Webhooks** in 30 seconds (no Bot required!) via `discord-webhook` in `config.yml` and verify with `/opguard discord test`.
 
 ---
 

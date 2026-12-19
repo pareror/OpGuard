@@ -198,8 +198,19 @@ public final class AuthSessionManager {
         OperatorStore.OperatorRecord rec = plugin.getStore().getOrCreate(uuid, p.getName());
         rec.name = p.getName();
 
-        // 1. Cross-reconnect persistent lockout check (by UUID or IP)
-        long lockedUntil = Math.max(rec.lockoutUntilMs, ipLockouts.getOrDefault(ip, 0L));
+        // 1. Cross-reconnect persistent lockout check (auto-expires cleanly!)
+        long ipLockedUntil = ipLockouts.getOrDefault(ip, 0L);
+        if (ipLockedUntil > 0 && now >= ipLockedUntil) {
+            ipLockouts.remove(ip);
+            ipLockedUntil = 0L;
+        }
+        if (rec.lockoutUntilMs > 0 && now >= rec.lockoutUntilMs) {
+            rec.lockoutUntilMs = 0L;
+            rec.failedAttempts = 0;
+            rec.lastFailedAttemptMs = 0L;
+            plugin.getStore().saveAsync();
+        }
+        long lockedUntil = Math.max(rec.lockoutUntilMs, ipLockedUntil);
         if (lockedUntil > now) {
             long remMin = Math.max(1L, (lockedUntil - now + 59_999L) / 60_000L);
             if (p.isOp() && plugin.getConfig().getBoolean("auth.suspend-op-during-quarantine", true)) {
@@ -212,6 +223,9 @@ public final class AuthSessionManager {
             p.kickPlayer(plugin.getCfg().rawMsg("auth.locked-out-kick", "%minutes%", String.valueOf(remMin)));
             return;
         }
+
+        // 1b. Auto-reset stale partial failedAttempts after failed-attempts-reset-minutes
+        decayFailedAttemptsIfExpired(rec, now);
 
         // 2. Check trusted IP session window
         String mode = getAuthMode();
@@ -384,8 +398,22 @@ public final class AuthSessionManager {
 
     private record AuthResult(boolean success, long totpStep, int backupIndex) {}
 
+    private void decayFailedAttemptsIfExpired(OperatorStore.OperatorRecord rec, long now) {
+        if (rec.failedAttempts <= 0) return;
+        long resetMin = Math.max(1L, plugin.getConfig().getLong("auth.failed-attempts-reset-minutes", 15L));
+        if (rec.lastFailedAttemptMs > 0L && (now - rec.lastFailedAttemptMs) >= resetMin * 60_000L) {
+            rec.failedAttempts = 0;
+            rec.lastFailedAttemptMs = 0L;
+            plugin.getStore().saveAsync();
+        }
+    }
+
     private void handleFailedAttempt(Player p, OperatorStore.OperatorRecord rec) {
+        long now = System.currentTimeMillis();
+        decayFailedAttemptsIfExpired(rec, now);
+
         rec.failedAttempts++;
+        rec.lastFailedAttemptMs = now;
         int maxAttempts = plugin.getConfig().getInt("auth.max-failed-attempts", 3);
         int remaining = Math.max(0, maxAttempts - rec.failedAttempts);
         String ip = getIp(p);
@@ -395,9 +423,10 @@ public final class AuthSessionManager {
 
         if (rec.failedAttempts >= maxAttempts) {
             long lockoutMin = Math.max(1L, plugin.getConfig().getLong("auth.lockout-minutes", 15L));
-            long until = System.currentTimeMillis() + lockoutMin * 60_000L;
+            long until = now + lockoutMin * 60_000L;
             rec.lockoutUntilMs = until;
             rec.failedAttempts = 0;
+            rec.lastFailedAttemptMs = 0L;
             ipLockouts.put(ip, until);
             plugin.getStore().saveAsync();
             quarantined.remove(p.getUniqueId());
@@ -419,6 +448,7 @@ public final class AuthSessionManager {
         wizardSessions.remove(p.getUniqueId());
         QrCodeGenerator.removeQrMaps(plugin, p);
         rec.failedAttempts = 0;
+        rec.lastFailedAttemptMs = 0L;
         rec.lockoutUntilMs = 0L;
         rec.trustedIp = getIp(p);
         long hours = Math.max(0L, plugin.getConfig().getLong("auth.ip-session-hours", 0L));

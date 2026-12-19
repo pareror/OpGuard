@@ -440,6 +440,7 @@ public final class OpGuardCommand implements TabExecutor {
         rec.trustedIp = "";
         rec.sessionExpiresAt = 0L;
         rec.failedAttempts = 0;
+        rec.lastFailedAttemptMs = 0L;
         rec.lockoutUntilMs = 0L;
         plugin.getStore().saveAsync();
         plugin.getAudit().log(AuditLogger.Severity.WARN, "AUTH_RESET",

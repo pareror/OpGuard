@@ -1,5 +1,5 @@
 # ==============================================================================
-# OpGuard v2.1.0 - Zero-Trust OP & Staff Security Suite
+# OpGuard v2.1.1 - Zero-Trust OP & Staff Security Suite
 # Developed by sc0la | Pure Spigot & Paper 26.3+ (Zero-NMS, Zero Dependencies)
 # ==============================================================================
 
@@ -69,10 +69,13 @@ auth:
   # Seconds allowed to authenticate before auto-kick (0 = no timeout)
   timeout-seconds: 60
 
-  # Maximum failed attempts before persistent lockout across reconnects!
+  # Maximum failed attempts before temporary lockout across reconnects!
   max-failed-attempts: 3
 
-  # Lockout duration in minutes after max failed attempts (persists across disconnects/rejoins!)
+  # Minutes of inactivity after which partial failed attempts automatically reset to 0 (prevents permanent lock)
+  failed-attempts-reset-minutes: 15
+
+  # Lockout duration in minutes after max failed attempts (automatically expires after this time!)
   lockout-minutes: 15
 
   # Zero-Privilege Quarantine: temporarily suspends OP + freezes movement, commands, chat, F3+N, NPCs, inventory & drops

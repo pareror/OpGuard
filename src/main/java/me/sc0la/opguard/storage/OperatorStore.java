@@ -41,8 +41,9 @@ public final class OperatorStore {
         public long sessionExpiresAt = 0L;
         public boolean suspendedOp = false;
 
-        // Persistent brute-force lockout across disconnects/rejoins
+        // Persistent brute-force lockout across disconnects/rejoins (with automatic decay!)
         public int failedAttempts = 0;
+        public long lastFailedAttemptMs = 0L;
         public long lockoutUntilMs = 0L;
 
         // Temporary OP
@@ -186,6 +187,7 @@ public final class OperatorStore {
                 r.sessionExpiresAt = s.getLong("sessionExpiresAt", 0L);
                 r.suspendedOp = s.getBoolean("suspendedOp", false);
                 r.failedAttempts = s.getInt("failedAttempts", 0);
+                r.lastFailedAttemptMs = s.getLong("lastFailedAttemptMs", 0L);
                 r.lockoutUntilMs = s.getLong("lockoutUntilMs", 0L);
                 r.tempOpExpiresAt = s.getLong("tempOpExpiresAt", 0L);
                 r.tempOpReason = s.getString("tempOpReason", "");
@@ -226,6 +228,7 @@ public final class OperatorStore {
             yml.set(p + "sessionExpiresAt", r.sessionExpiresAt);
             yml.set(p + "suspendedOp", r.suspendedOp);
             yml.set(p + "failedAttempts", r.failedAttempts);
+            yml.set(p + "lastFailedAttemptMs", r.lastFailedAttemptMs);
             yml.set(p + "lockoutUntilMs", r.lockoutUntilMs);
             yml.set(p + "tempOpExpiresAt", r.tempOpExpiresAt);
             yml.set(p + "tempOpReason", r.tempOpReason);
