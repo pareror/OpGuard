@@ -1,6 +1,6 @@
 prefix: "&8[&bOpGuard&8] &r"
 no-permission: "&cYou do not have permission to execute this command."
-unknown-command-mask: "&fUnknown command. Type \"/help\" for help."
+unknown-command-mask: "AUTO"
 console-only: "&cFor security reasons, this action can only be executed from the server console."
 player-not-found: "&cPlayer &e%player% &chas never joined or could not be found."
 invalid-usage: "&cUsage: &e%usage%"

@@ -87,6 +87,24 @@ public final class SecurityListener implements Listener {
             return;
         }
 
+        // 2b. Native Unknown-Command Fallback Passthrough:
+        // If an unauthorized player runs OpGuard's internal commands (/opguard, /opauth, /opsetup, /oplock),
+        // rewrite to a non-existent command so the server's OWN unknown-command handler (CommandWhitelist,
+        // spigot.yml messages.unknown-command, CMI, or vanilla client locale) responds identically!
+        if (base.equals("opguard") || base.equals("og")) {
+            boolean isAdmin = plugin.getSecurity().canUsePrivileged(p) || p.hasPermission("opguard.admin");
+            if (!isAdmin) {
+                e.setMessage("/__opguard_unknown_cmd__");
+                return;
+            }
+        }
+        if (AUTH_ALLOWED_CMDS.contains(base) || base.equals("oplock")) {
+            if (!plugin.getAuth().isProtectedStaff(p)) {
+                e.setMessage("/__opguard_unknown_cmd__");
+                return;
+            }
+        }
+
         // 3. Intercept namespaced /minecraft:op, /bukkit:op, /essentials:op AND /execute ... run op!
         if (base.equals("op") || base.equals("deop")) {
             String raw = e.getMessage().trim();

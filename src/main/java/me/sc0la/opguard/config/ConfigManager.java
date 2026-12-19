@@ -125,6 +125,18 @@ public final class ConfigManager {
 
     public String rawMsg(String key, String... replacements) {
         String s = messages.getString(key, "&c[Missing message: " + key + "]");
+        if ("unknown-command-mask".equals(key) && (s == null || s.isBlank() || s.equalsIgnoreCase("AUTO"))) {
+            try {
+                String spigotMsg = org.bukkit.Bukkit.spigot().getConfig().getString("messages.unknown-command");
+                if (spigotMsg != null && !spigotMsg.isBlank()) {
+                    s = spigotMsg;
+                } else {
+                    s = "&fUnknown command. Type \"/help\" for help.";
+                }
+            } catch (Throwable ignored) {
+                s = "&fUnknown command. Type \"/help\" for help.";
+            }
+        }
         for (int i = 0; i + 1 < replacements.length; i += 2) {
             s = s.replace(replacements[i], replacements[i + 1] == null ? "" : replacements[i + 1]);
         }
